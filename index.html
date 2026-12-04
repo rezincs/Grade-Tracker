@@ -43,6 +43,8 @@
     const K = 'gradeTracker1';
     const TOOL = { c: 0, t: 100, target: 75, mc: 0, mt: 100 };
 
+    const PEN = '<svg width="12" height="12" viewBox="185 175 430 450" fill="none" stroke="#000" stroke-width="40"><path d="M392 240H217V592H567V381"/><path d="M501 215L575 290L402 461L315 475L327 388Z"/></svg>';
+
     function mk(n, cs) {
       return {
         name: n,
@@ -236,7 +238,7 @@
         h +=
           '<table class="cp">' +
           '<tr>' +
-          '<td><b>Component</b> <input value="' + esc(p.name) + '" oninput="setC(' + j + ',\'name\',this.value)"></td>' +
+          '<td><b id="cn' + j + '">' + esc(p.name || 'Component') + '</b> <button class="edit" title="Rename" onclick="editName(' + j + ')">' + PEN + '</button></td>' +
           '<td>Weight <input type="number" min="0" step="any" value="' + esc(p.w) + '" oninput="setC(' + j + ',\'w\',this.value)">%</td>' +
           '<td>Grade: <b id="g' + j + '"></b></td>' +
           '<td><button onclick="delComp(' + j + ')">Remove component</button></td>' +
@@ -246,16 +248,16 @@
             ? '<table class="in"><tr><th>Work</th><th>Score</th><th>Total</th><th>%</th><th></th></tr>'
             : '');
 
-        p.works.forEach((k, m) => {
-          h +=
-            '<tr>' +
-            '<td><input value="' + esc(k.n) + '" oninput="setW(' + j + ',' + m + ',\'n\',this.value)"></td>' +
-            '<td><input type="number" step="any" value="' + esc(k.s) + '" oninput="setW(' + j + ',' + m + ',\'s\',this.value)"></td>' +
-            '<td><input type="number" step="any" value="' + esc(k.t) + '" oninput="setW(' + j + ',' + m + ',\'t\',this.value)"></td>' +
-            '<td id="p' + j + '_' + m + '"></td>' +
-            '<td><button onclick="delWork(' + j + ',' + m + ')">x</button></td>' +
-            '</tr>';
-        });
+      p.works.forEach((k, m) => {
+        h +=
+        '<tr>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="0" value="' + esc(k.n) + '" oninput="setW(' + j + ',' + m + ',\'n\',this.value)"></td>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="1" type="number" step="any" value="' + esc(k.s) + '" oninput="setW(' + j + ',' + m + ',\'s\',this.value)"></td>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="2" type="number" step="any" value="' + esc(k.t) + '" oninput="setW(' + j + ',' + m + ',\'t\',this.value)"></td>' +
+        '<td id="p' + j + '_' + m + '"></td>' +
+        '<td><button tabindex="-1" onclick="delWork(' + j + ',' + m + ')">x</button></td>' +
+        '</tr>';
+      });
 
         h +=
           (p.works.length ? '</table>' : '') +
@@ -279,9 +281,41 @@
         '<p id="keep"></p>';
 
       $('app').innerHTML = h;
+      $('app').addEventListener('keydown', e => {
+        const el = e.target;
+        if (e.key !== 'Enter' || el.dataset.r === undefined) return;
+        e.preventDefault();
+        const r = +el.dataset.r + (e.shiftKey ? -1 : 1);
+        const next = $('app').querySelector('[data-w="' + el.dataset.w + '"][data-r="' + r + '"][data-c="' + el.dataset.c + '"]');
+        if (next) {
+          next.focus();
+          next.select();
+        }
+      });
       refresh();
     }
+    
+    function editName(j) {
+      const b = $('cn' + j);
+      if (!b) return;
+      const inp = document.createElement('input');
+      inp.value = cur().comps[j].name;
+      inp.placeholder = 'Component';
+      b.replaceWith(inp);
+      inp.focus();
+      inp.select();
 
+      inp.oninput = () => setC(j, 'name', inp.value);
+      inp.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); };
+      inp.onblur = () => {
+        const nb = document.createElement('b');
+        nb.id = 'cn' + j;
+        nb.textContent = cur().comps[j].name || 'Component';
+        inp.replaceWith(nb);
+      };
+    }
+
+    
     function refresh() {
       const c = cur(), S = stats(c), t = c.tool;
 
@@ -402,9 +436,12 @@
     }
 
     function addWork(j) {
-      cur().comps[j].works.push({ n: '', s: '', t: '' });
+      const w = cur().comps[j].works;
+      w.push({ n: '', s: '', t: '' });
       save();
       render();
+      const el = $('app').querySelector('[data-w="' + j + '"][data-r="' + (w.length - 1) + '"][data-c="0"]');
+      if (el) el.focus();
     }
 
     function delWork(j, m) {
