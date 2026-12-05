@@ -64,7 +64,9 @@
   <p class="sm">
     <button onclick="backupData()">Export</button>
     <button onclick="grab('imp').click()">Import</button>
-    <button onclick="wipeAll(this)">Clear all data</button>
+    <button onclick="wipeAll(this)">Clear all data</button><br><br>
+    <button onclick="undo()">Undo</button>
+    <button onclick="redo()">Redo</button>
     <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
     <span id="ok"></span>
   </p>
@@ -127,6 +129,7 @@
     }
 
     function saveStuff() {
+      record();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
         showMsg('');
@@ -136,12 +139,67 @@
         return false;
       }
     }
+    
+    const hist = new Map();
+    const shape = c => c.comps.map(p => p.works.length).join();
+    function H(c) {
+      if (!hist.has(c)) hist.set(c, { undo: [], redo: [], last: JSON.stringify(c.comps), shape: shape(c) });
+      return hist.get(c);
+    }
+    let replaying = false, valueAtFocus = '';
 
+    function record() {
+      if (replaying) return;
+      const c = thisCourse(), h = H(c);
+      if (shape(c) !== h.shape) {         
+        h.undo.push(h.last);
+        if (h.undo.length > 100) h.undo.shift();
+        h.redo = [];
+        h.shape = shape(c);
+      }
+      h.last = JSON.stringify(c.comps);   
+    }
+
+    function travel(from, to) {
+      if (document.activeElement) document.activeElement.blur();
+      const c = thisCourse(), h = H(c);
+      if (!h[from].length) return;
+      h[to].push(h.last);
+      h.last = h[from].pop();
+      c.comps = JSON.parse(h.last);
+      h.shape = shape(c);
+      replaying = true;
+      saveStuff();
+      replaying = false;
+      drawEverything();
+    }
+    const undo = () => travel('undo', 'redo');
+    const redo = () => travel('redo', 'undo');
+
+    document.addEventListener('focusin', e => { valueAtFocus = e.target.value; });
+
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const wantsUndo = k === 'z' && !e.shiftKey;
+      const wantsRedo = k === 'y' || (k === 'z' && e.shiftKey);
+      if (!wantsUndo && !wantsRedo) return;
+      const el = document.activeElement;
+      const inBox = el && el.tagName === 'INPUT' && el.type !== 'file';
+      // in a box: the browser undoes/redoes the letters itself
+      if (inBox && (wantsRedo || el.value !== valueAtFocus)) return;
+      e.preventDefault();
+      wantsRedo ? redo() : undo();
+    });
+
+    H(thisCourse());
+    
     if (ANNOUNCEMENT) {
       grab('note').textContent = ANNOUNCEMENT;
       grab('note').hidden = false;
     }
 
+    
     try {
       if (localStorage.getItem('gradeTrackerSeen')) {
         grab('how').open = false;
