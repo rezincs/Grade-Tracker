@@ -9,7 +9,7 @@
 </head>
 
 <body>
-  <h1>UP Grade Tracker</h1>
+    <h1>UP Grade Tracker</h1>
 
   <p id="note" class="sm" hidden></p>
 
@@ -51,7 +51,7 @@
       return {
         name: n,
         images: [],
-        comps: (cs || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: [] })),
+        comps: (cs || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
         tool: Object.assign({}, TOOL)
       };
     }
@@ -65,9 +65,14 @@
       D = {
         cur: 0,
         courses: [
-          mk('Course 1', [['Lecture exams', 60], ['Tasks', 15], ['Final exam', 25]])
+          mk('Course 1', [
+            ['Lecture exams', 60, [{ n: 'Lecture exam 1', s: 50, t: 50 }]],
+            ['Tasks', 15, [{ n: 'Quiz 1', s: 10, t: 10 }]],
+            ['Final exam', 25, [{ n: 'Final exam', s: 100, t: 100 }]]
+          ])
         ]
       };
+      Object.assign(D.courses[0].tool, { c: 2, target: 85, mc: 2 });
     }
 
     const $ = id => document.getElementById(id);
@@ -253,9 +258,9 @@
       p.works.forEach((k, m) => {
         h +=
         '<tr>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="0" value="' + esc(k.n) + '" oninput="setW(' + j + ',' + m + ',\'n\',this.value)"></td>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="1" type="number" step="any" value="' + esc(k.s) + '" oninput="setW(' + j + ',' + m + ',\'s\',this.value)"></td>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="2" type="number" step="any" value="' + esc(k.t) + '" oninput="setW(' + j + ',' + m + ',\'t\',this.value)"></td>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="0" placeholder="Title" value="' + esc(k.n) + '" oninput="setW(' + j + ',' + m + ',\'n\',this.value)"></td>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="1" placeholder="9" type="number" step="any" value="' + esc(k.s) + '" oninput="setW(' + j + ',' + m + ',\'s\',this.value)"></td>' +
+        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="2" placeholder="10" type="number" step="any" value="' + esc(k.t) + '" oninput="setW(' + j + ',' + m + ',\'t\',this.value)"></td>' +
         '<td id="p' + j + '_' + m + '"></td>' +
         '<td><button tabindex="-1" onclick="delWork(' + j + ',' + m + ')">x</button></td>' +
         '</tr>';
@@ -271,16 +276,21 @@
 
       h +=
         '<h3>Score needed for a target</h3>' +
-        '<p>Component <select onchange="setT(\'c\',+this.value)">' + opts(c, t.c) + '</select><br>' +
-        'Total items <input type="number" min="0" value="' + esc(t.t) + '" oninput="setT(\'t\',this.value)"><br>' +
-        'Target standing <input type="number" step="any" value="' + esc(t.target) + '" oninput="setT(\'target\',this.value)">%</p>' +
+        '<div class="f">' +
+        '<label>Component <select onchange="setT(\'c\',+this.value)">' + opts(c, t.c) + '</select></label>' +
+        '<label>Total items <input placeholder="100" type="number" min="0" value="' + esc(t.t) + '" oninput="setT(\'t\',this.value)"></label>' +
+        '<label>Target standing <input placeholder="85" type="number" step="any" value="' + esc(t.target) + '" oninput="setT(\'target\',this.value)">%</label>' +
+        '</div>' +
         '<p id="need"></p>';
 
       h +=
         '<h3>Score to keep your standing</h3>' +
-        '<p>Component <select onchange="setT(\'mc\',+this.value)">' + opts(c, t.mc) + '</select><br>' +
-        'Total items <input type="number" min="0" value="' + esc(t.mt) + '" oninput="setT(\'mt\',this.value)"></p>' +
-        '<p id="keep"></p>';
+        '<div class="f">' +
+        '<label>Component <select onchange="setT(\'mc\',+this.value)">' + opts(c, t.mc) + '</select></label>' +
+        '<label>Total items <input placeholder="100" type="number" min="0" value="' + esc(t.mt) + '" oninput="setT(\'mt\',this.value)"></label>' +
+        '</div>' +
+        '<p id="keep"></p>' +
+        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the estimated total items. For "Score needed for a target", also enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to stay where you are now, which is your current grade in that component, or your overall standing if the component has no work yet.</p>';
 
       $('app').innerHTML = h;
       $('app').addEventListener('keydown', e => {
@@ -483,8 +493,6 @@
       save();
       render();
     }
-
-    /* ---------- Images ---------- */
 
     function addFiles(files) {
       [...files]
