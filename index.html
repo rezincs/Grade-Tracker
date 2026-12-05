@@ -6,21 +6,50 @@
   <title>UP Grade Tracker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" sizes="180x180" href="favicon/favicon-180.png"
+  <link rel="icon" sizes="180x180" href="favicon/favicon-180.png">
+  <script>
+    var FALLBACK_COLOR = '#00563F';
+
+    function paintTheme(hex) {
+      const rootStyle = document.documentElement.style;
+      if (hex.toLowerCase() === FALLBACK_COLOR.toLowerCase()) {
+        ['--main', '--light', '--bg', '--on'].forEach(v => rootStyle.removeProperty(v));
+        return;
+      }
+      const n = parseInt(hex.slice(1), 16);
+      const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+      const fade = k => '#' + [r, g, b].map(v => Math.round(v * k + 255 * (1 - k)).toString(16).padStart(2, '0')).join('');
+      rootStyle.setProperty('--main', hex);
+      rootStyle.setProperty('--light', fade(0.1));
+      rootStyle.setProperty('--bg', fade(0.2));
+      rootStyle.setProperty('--on', (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#000' : '#fff');
+    }
+
+    var myColor = FALLBACK_COLOR;
+    try {
+      const stored = localStorage.getItem('gradeTrackerTheme');
+      if (/^#[0-9a-f]{6}$/i.test(stored)) myColor = stored;
+    } catch (e) {}
+    paintTheme(myColor);
+  </script>
 </head>
 
 <body>
-    <h1>UP Grade Tracker</h1>
+  <h1>
+    <span>UP Grade Tracker</span>
+    <span class="wbs" aria-hidden="true"><span class="wb min"></span><span class="wb max"></span><span class="wb close"></span></span>
+  </h1>
 
   <p id="note" class="sm" hidden></p>
 
-  <details class="sm" open>
+  <details id="how" class="sm" open>
   <summary><b>How to use:</b></summary>
   1. You may input your course guide <b>optionally</b> and paste it under "course guide" as reference. Since each course varies, the site uses percentage which you may transmute using your course guide.<br>
   2. Add "components" based on your course guide, along with their respective weight percentage (e.g. Lecture Exams - 60%, Written Works - 15%, Final Exams - 25%), ensure that it equates to 100%. The tracker is fully customizable, so it works for any course. Refer to your activities on google classroom or personal portfolio.<br>
   3. Add "work" for each task and activity. Name each one however you like, since the scores matter most. Make sure you enter the correct score and total for each activity.<br>
   4. To predict your scores, the tracker integrates activities you haven't taken yet on missing components (e.g. Final Exams), which reflects on "Weight Graded" and your "Standing".<br>
   5. Use "Score needed for a target" or "Score to keep your standing" to set a percentage goal or keep them.<br>
+  6. Shortcuts: <b>Alt+W</b> adds a work, <b>Alt+C</b> adds a component.<br>
   </details>
 
   <p class="sm">
@@ -30,11 +59,15 @@
   </p>
 
   <p class="sm">
-    <button onclick="exportData()">Export</button>
-    <button onclick="$('imp').click()">Import</button>
-    <button onclick="clearAll(this)">Clear all data</button>
-    <input type="file" id="imp" accept=".json,application/json" onchange="importData(this.files[0])" hidden>
+    <button onclick="backupData()">Export</button>
+    <button onclick="grab('imp').click()">Import</button>
+    <button onclick="wipeAll(this)">Clear all data</button>
+    <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
     <span id="ok"></span>
+  </p>
+
+  <p class="sm">
+    Theme: <select id="theme" onchange="pickTheme(this.value)"></select>
   </p>
 
   <p id="nav"></p>
@@ -42,504 +75,609 @@
   <p id="msg" class="bad"></p>
 
   <script>
-    const ANNOUNCEMENT = 'ayan may css na ahahhaha -Rez';
+    const ANNOUNCEMENT = 'added some more quality shiz... -Rez';
 
-    const K = 'gradeTracker1';
-    const TOOL = { c: 0, t: 100, target: 85, mc: 0, mt: 100 };
+    const STORAGE_KEY = 'gradeTracker1';
+    const TOOL_DEFAULTS = { c: 0, t: 100, target: 85, mc: 0, mt: 100 };
 
     const PEN = '<svg width="12" height="12" viewBox="185 175 430 450" fill="none" stroke="#000" stroke-width="40"><path d="M392 240H217V592H567V381"/><path d="M501 215L575 290L402 461L315 475L327 388Z"/></svg>';
 
-    function mk(n, cs) {
+    function makeCourse(courseName, startingComps) {
       return {
-        name: n,
+        name: courseName,
         images: [],
-        comps: (cs || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
-        tool: Object.assign({}, TOOL)
+        comps: (startingComps || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
+        tool: Object.assign({}, TOOL_DEFAULTS)
       };
     }
 
-    let D = null;
+    let allData = null;
     try {
-      D = JSON.parse(localStorage.getItem(K));
+      allData = JSON.parse(localStorage.getItem(STORAGE_KEY));
     } catch (e) {}
 
-    if (!D || !D.courses || !D.courses.length) {
-      D = {
+    if (!allData || !allData.courses || !allData.courses.length) {
+      allData = {
         cur: 0,
         courses: [
-          mk('Course 1', [
+          makeCourse('Course 1', [
             ['Lecture exams', 60, [{ n: 'Lecture exam 1', s: 50, t: 50 }]],
             ['Tasks', 15, [{ n: 'Quiz 1', s: 10, t: 10 }]],
             ['Final exam', 25, [{ n: 'Final exam', s: '', t: 100 }]]
           ])
         ]
       };
-      Object.assign(D.courses[0].tool, { c: 2, target: 85, mc: 2 });
+      Object.assign(allData.courses[0].tool, { c: 2, target: 85, mc: 2 });
     }
 
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s)
+    const grab = id => document.getElementById(id);
+    const safe = s => String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/"/g, '&quot;')
       .replace(/</g, '&lt;');
-    const num = v => (v === '' || v == null) ? NaN : +v;
-    const pct = x => x == null ? '–' : (x * 100).toFixed(2) + '%';
-    const cur = () => D.courses[D.cur];
+    const toNum = v => (v === '' || v == null) ? NaN : +v;
+    const asPercent = x => x == null ? '–' : (x * 100).toFixed(2) + '%';
+    const thisCourse = () => allData.courses[allData.cur];
 
-    function msg(t) {
-      $('msg').textContent = t || '';
+    function showMsg(text) {
+      grab('msg').textContent = text || '';
     }
 
-    function save() {
+    function saveStuff() {
       try {
-        localStorage.setItem(K, JSON.stringify(D));
-        msg('');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+        showMsg('');
         return true;
       } catch (e) {
-        msg('Could not save: browser storage is full. Remove an image.');
+        showMsg('Could not save: browser storage is full. Remove an image.');
         return false;
       }
     }
 
     if (ANNOUNCEMENT) {
-      $('note').textContent = ANNOUNCEMENT;
-      $('note').hidden = false;
+      grab('note').textContent = ANNOUNCEMENT;
+      grab('note').hidden = false;
     }
 
-    function clearAll(b) {
-      if (!b.dataset.s) {
-        b.dataset.s = 1;
-        b.textContent = 'Click again to clear';
+    try {
+      if (localStorage.getItem('gradeTrackerSeen')) {
+        grab('how').open = false;
+      } else {
+        localStorage.setItem('gradeTrackerSeen', '1');
+      }
+    } catch (e) {}
+
+    const THEMES = [
+      ['Green', '#00563F'],
+      ['Maroon', '#7b1113'],
+      ['Black', '#000000'],
+      ['Pink', '#d6336c'],
+      ['Blue', '#1c64c8'],
+      ['Purple', '#6f42c1'],
+      ['Orange', '#d9480f'],
+      ['Teal', '#0b7285']
+    ];
+
+    grab('theme').innerHTML = THEMES.map(t =>
+      '<option value="' + t[1] + '">' + t[0] + '</option>'
+    ).join('');
+
+    function pickTheme(hex) {
+      paintTheme(hex);
+      try { localStorage.setItem('gradeTrackerTheme', hex); } catch (e) {}
+    }
+
+    grab('theme').value = myColor;
+    if (grab('theme').selectedIndex < 0) {
+      grab('theme').value = FALLBACK_COLOR;
+      pickTheme(FALLBACK_COLOR);
+    }
+
+    function wipeAll(btn) {
+      if (!btn.dataset.s) {
+        btn.dataset.s = 1;
+        btn.textContent = 'Click again to clear';
         return;
       }
-      localStorage.removeItem(K);
+      localStorage.removeItem(STORAGE_KEY);
       location.reload();
     }
-    
-    function exportData() {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], { type: 'application/json' }));
-      a.download = 'grade-tracker-backup.json';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      $('ok').textContent = 'Exported.';
+
+    function backupData() {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(allData)], { type: 'application/json' }));
+      link.download = 'grade-tracker-backup.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      grab('ok').textContent = 'Exported.';
     }
 
-    function importData(f) {
-      if (!f) return;
-      const r = new FileReader();
+    function restoreData(file) {
+      if (!file) return;
+      const reader = new FileReader();
 
-      r.onload = () => {
+      reader.onload = () => {
         try {
-          const x = JSON.parse(r.result);
+          const incoming = JSON.parse(reader.result);
 
           if (
-            !x ||
-            !Array.isArray(x.courses) ||
-            !x.courses.length ||
-            !x.courses.every(c => c && Array.isArray(c.comps))
+            !incoming ||
+            !Array.isArray(incoming.courses) ||
+            !incoming.courses.length ||
+            !incoming.courses.every(c => c && Array.isArray(c.comps))
           ) {
             throw 0;
           }
 
-          x.courses.forEach(c => {
+          incoming.courses.forEach(c => {
             c.name = String(c.name == null ? '' : c.name);
             c.images = (Array.isArray(c.images) ? c.images : []).filter(
               s => typeof s === 'string' && /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(s)
             );
-            c.tool = Object.assign({}, TOOL, c.tool);
+            c.tool = Object.assign({}, TOOL_DEFAULTS, c.tool);
             c.comps = c.comps.filter(p => p && typeof p === 'object');
             c.comps.forEach(p => {
               p.works = (Array.isArray(p.works) ? p.works : []).filter(k => k && typeof k === 'object');
             });
           });
 
-          x.cur = Math.min(Math.max(+x.cur || 0, 0), x.courses.length - 1);
-          D = x;
-          if (save()) $('ok').textContent = 'Imported.';
-          render();
+          incoming.cur = Math.min(Math.max(+incoming.cur || 0, 0), incoming.courses.length - 1);
+          allData = incoming;
+          if (saveStuff()) grab('ok').textContent = 'Imported.';
+          drawEverything();
         } catch (e) {
-          $('ok').textContent = '';
-          msg('Could not import: this is not a valid backup file.');
+          grab('ok').textContent = '';
+          showMsg('Could not import: this is not a valid backup file.');
         }
-        $('imp').value = '';
+        grab('imp').value = '';
       };
 
-      r.readAsText(f);
+      reader.readAsText(file);
     }
 
-    function stats(c) {
-      let W = 0, Wg = 0, G = 0;
+    function crunch(course) {
+      let weightTotal = 0, gradedWeight = 0, earned = 0;
 
-      const rows = c.comps.map(p => {
-        let s = 0, t = 0;
+      const rows = course.comps.map(comp => {
+        let myScore = 0, myTotal = 0;
 
-        p.works.forEach(k => {
-          const a = num(k.s), b = num(k.t);
-          if (!isNaN(a) && !isNaN(b) && b > 0) {
-            s += a;
-            t += b;
+        comp.works.forEach(work => {
+          const sc = toNum(work.s), tot = toNum(work.t);
+          if (!isNaN(sc) && !isNaN(tot) && tot > 0) {
+            myScore += sc;
+            myTotal += tot;
           }
         });
 
-        const w = (num(p.w) || 0) / 100;
-        const g = t > 0 ? s / t : null;
+        const weight = (toNum(comp.w) || 0) / 100;
+        const grade = myTotal > 0 ? myScore / myTotal : null;
 
-        W += w;
-        if (g !== null) {
-          Wg += w;
-          G += w * g;
+        weightTotal += weight;
+        if (grade !== null) {
+          gradedWeight += weight;
+          earned += weight * grade;
         }
 
-        return { s, t, w, g };
+        return { s: myScore, t: myTotal, w: weight, g: grade };
       });
 
-      return { rows, W, Wg, G, st: Wg > 0 ? G / Wg : null };
+      return {
+        rows,
+        W: weightTotal,
+        Wg: gradedWeight,
+        G: earned,
+        st: gradedWeight > 0 ? earned / gradedWeight : null
+      };
     }
 
-    function renderNav() {
-      $('nav').innerHTML =
-        D.courses.map((c, i) =>
-          i === D.cur
-            ? '<b>[' + esc(c.name || 'Untitled') + ']</b>'
-            : '<button onclick="pick(' + i + ')">' + esc(c.name || 'Untitled') + '</button>'
+    function drawTabs() {
+      grab('nav').innerHTML =
+        allData.courses.map((c, i) =>
+          i === allData.cur
+            ? '<b>[' + safe(c.name || 'Untitled') + ']</b>'
+            : '<button onclick="switchCourse(' + i + ')">' + safe(c.name || 'Untitled') + '</button>'
         ).join(' ') +
         ' <button onclick="addCourse()">+ add course</button>';
     }
 
-    function opts(c, sel) {
-      return c.comps.map((p, i) =>
-        '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' +
-        esc(p.name || '(unnamed)') +
+    function optionList(course, selectedIdx) {
+      return course.comps.map((p, i) =>
+        '<option value="' + i + '"' + (i === selectedIdx ? ' selected' : '') + '>' +
+        safe(p.name || '(unnamed)') +
         '</option>'
       ).join('');
     }
 
-    function render() {
-      renderNav();
-      const c = cur(), t = c.tool;
+    function drawEverything() {
+      drawTabs();
+      const course = thisCourse(), tool = course.tool;
 
-      let h =
-        '<p>Course name: <input value="' + esc(c.name) + '" oninput="cur().name=this.value;save();renderNav()"> ' +
+      if (course.comps.length) {
+        const lastIdx = course.comps.length - 1;
+        tool.c = Math.max(0, Math.min(+tool.c || 0, lastIdx));
+        tool.mc = Math.max(0, Math.min(+tool.mc || 0, lastIdx));
+      }
+
+      let html =
+        '<p>Course name: <input value="' + safe(course.name) + '" oninput="thisCourse().name=this.value;saveStuff();drawTabs()"> ' +
+        '<button onclick="dupCourse()">Duplicate course</button> ' +
         '<button onclick="delCourse(this)">Delete course</button></p>';
 
-      h +=
+      html +=
         '<h3>Standing</h3>' +
         '<table border="1" cellpadding="4">' +
         '<tr><td>Weight graded</td><td id="wg"></td><td class="cm">-- how much of the course is graded so far</td></tr>' +
         '<tr><td>Current grade</td><td id="cg"></td><td class="cm">-- grade earned overall out of the whole course (100%)</td></tr>' +
         '<tr><td><b>Standing</b></td><td id="sd"></td><td class="cm">-- your current standing</td></tr>' +
         '</table>';
-        
 
-      h +=
+      html +=
         '<h3>Course guide</h3>' +
         '<div>' +
-        c.images.map((s, i) =>
+        course.images.map((src, i) =>
           '<div class="im">' +
-          '<img src="' + s + '" alt="Course guide" onclick="this.classList.toggle(\'big\')">' +
-          '<button onclick="delImg(' + i + ')">Remove image</button>' +
+          '<img src="' + src + '" alt="Course guide" onclick="this.classList.toggle(\'big\')">' +
+          '<button onclick="removeImage(' + i + ')">Remove image</button>' +
           '</div>'
         ).join('') +
         '</div>' +
-        '<p>Paste an image (Ctrl+V) or choose files: <input type="file" accept="image/*" multiple onchange="addFiles(this.files)"></p>';
+        '<p>Paste an image (Ctrl+V) or choose files: <input type="file" accept="image/*" multiple onchange="handleImages(this.files)"></p>';
 
-      h += '<h3>Components</h3><p>Total weight: <b id="tw"></b></p>';
+      html += '<h3>Components</h3><p>Total weight: <b id="tw"></b></p>';
 
-      c.comps.forEach((p, j) => {
-        h +=
-          '<table class="cp">' +
+      course.comps.forEach((comp, j) => {
+        html +=
+          '<table class="cp" data-j="' + j + '">' +
           '<tr>' +
-          '<td><b id="cn' + j + '">' + esc(p.name || 'Component') + '</b> <button class="edit" title="Rename" onclick="editName(' + j + ')">' + PEN + '</button></td>' +
-          '<td>Weight <input type="number" min="0" step="any" value="' + esc(p.w) + '" oninput="setC(' + j + ',\'w\',this.value)">%</td>' +
+          '<td><b id="cn' + j + '">' + safe(comp.name || 'Component') + '</b> <button class="edit" title="Rename" onclick="renameComp(' + j + ')">' + PEN + '</button></td>' +
+          '<td>Weight <input type="number" min="0" step="any" value="' + safe(comp.w) + '" oninput="setComp(' + j + ',\'w\',this.value)">%</td>' +
           '<td>Grade: <b id="g' + j + '"></b></td>' +
           '<td><button onclick="delComp(' + j + ')">Remove component</button></td>' +
           '</tr>' +
           '<tr><td colspan="4">' +
-          (p.works.length
+          (comp.works.length
             ? '<table class="in"><tr><th>Work</th><th>Score</th><th>Total</th><th>%</th><th></th></tr>'
             : '');
 
-      p.works.forEach((k, m) => {
-        h +=
-        '<tr>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="0" placeholder="Title" value="' + esc(k.n) + '" oninput="setW(' + j + ',' + m + ',\'n\',this.value)"></td>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="1" type="number" step="any" value="' + esc(k.s) + '" oninput="setW(' + j + ',' + m + ',\'s\',this.value)"></td>' +
-        '<td><input data-w="' + j + '" data-r="' + m + '" data-c="2" placeholder="e.g., 10" type="number" step="any" value="' + esc(k.t) + '" oninput="setW(' + j + ',' + m + ',\'t\',this.value)"></td>' +
-        '<td id="p' + j + '_' + m + '"></td>' +
-        '<td><button tabindex="-1" onclick="delWork(' + j + ',' + m + ')">x</button></td>' +
-        '</tr>';
-      });
+        comp.works.forEach((work, m) => {
+          html +=
+            '<tr>' +
+            '<td><input data-w="' + j + '" data-r="' + m + '" data-c="0" placeholder="Title" value="' + safe(work.n) + '" oninput="setWork(' + j + ',' + m + ',\'n\',this.value)"></td>' +
+            '<td><input data-w="' + j + '" data-r="' + m + '" data-c="1" type="number" step="any" value="' + safe(work.s) + '" oninput="setWork(' + j + ',' + m + ',\'s\',this.value)"></td>' +
+            '<td><input data-w="' + j + '" data-r="' + m + '" data-c="2" placeholder="10" type="number" step="any" value="' + safe(work.t) + '" oninput="setWork(' + j + ',' + m + ',\'t\',this.value)"></td>' +
+            '<td id="p' + j + '_' + m + '"></td>' +
+            '<td><button tabindex="-1" onclick="delWork(' + j + ',' + m + ')">x</button></td>' +
+            '</tr>';
+        });
 
-        h +=
-          (p.works.length ? '</table>' : '') +
+        html +=
+          (comp.works.length ? '</table>' : '') +
           '<button onclick="addWork(' + j + ')">+ add work</button>' +
           '</td></tr></table>';
       });
 
-      h += '<p><button onclick="addComp()">+ add component</button></p>';
+      html += '<p><button onclick="addComp()">+ add component</button></p>';
 
-      h +=
+      html +=
         '<h3>Score needed for a target</h3>' +
         '<div class="f">' +
-        '<label>Component <select onchange="setT(\'c\',+this.value)">' + opts(c, t.c) + '</select></label>' +
-        '<label>Total items <input placeholder="100" type="number" min="0" value="' + esc(t.t) + '" oninput="setT(\'t\',this.value)"></label>' +
-        '<label>Target standing <input placeholder="85" type="number" step="any" value="' + esc(t.target) + '" oninput="setT(\'target\',this.value)">%</label>' +
+        '<label>Component <select onchange="changeTargetComp(this,\'c\',\'t\')">' + optionList(course, tool.c) + '</select></label>' +
+        '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.t) + '" oninput="setTool(\'t\',this.value)"></label>' +
+        '<label>Target standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)"><span>%<span id="tgtNote" class="lower"></span></span></label>' +
         '</div>' +
         '<p id="need"></p>';
 
-      h +=
+      html +=
         '<h3>Score to keep your standing</h3>' +
         '<div class="f">' +
-        '<label>Component <select onchange="setT(\'mc\',+this.value)">' + opts(c, t.mc) + '</select></label>' +
-        '<label>Total items <input placeholder="100" type="number" min="0" value="' + esc(t.mt) + '" oninput="setT(\'mt\',this.value)"></label>' +
+        '<label>Component <select onchange="changeTargetComp(this,\'mc\',\'mt\')">' + optionList(course, tool.mc) + '</select></label>' +
+        '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.mt) + '" oninput="setTool(\'mt\',this.value)"></label>' +
         '</div>' +
         '<p id="keep"></p>' +
-        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the estimated total items <b>while leaving your scores blank.</b> For "Score needed for a target", also enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to stay where you are now, which is your current grade in that component, or your overall standing if the component has no work yet.</p>';
+        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the total items of the next work. For "Score needed for a target", also enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to stay where you are now, which is your current grade in that component, or your overall standing if the component has no work yet.</p>';
 
-      $('app').innerHTML = h;
-      $('app').addEventListener('keydown', e => {
-        const el = e.target;
-        if (e.key !== 'Enter' || el.dataset.r === undefined) return;
-        e.preventDefault();
-        const r = +el.dataset.r + (e.shiftKey ? -1 : 1);
-        const next = $('app').querySelector('[data-w="' + el.dataset.w + '"][data-r="' + r + '"][data-c="' + el.dataset.c + '"]');
-        if (next) {
-          next.focus();
-          next.select();
-        }
-      });
-      refresh();
+      grab('app').innerHTML = html;
+      redoMath();
     }
-    
-    function editName(j) {
-      const b = $('cn' + j);
-      if (!b) return;
-      const inp = document.createElement('input');
-      inp.value = cur().comps[j].name;
-      inp.placeholder = 'Component';
-      b.replaceWith(inp);
-      inp.focus();
-      inp.select();
 
-      inp.oninput = () => setC(j, 'name', inp.value);
-      inp.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); };
-      inp.onblur = () => {
-        const nb = document.createElement('b');
-        nb.id = 'cn' + j;
-        nb.textContent = cur().comps[j].name || 'Component';
-        inp.replaceWith(nb);
+    function renameComp(j) {
+      const label = grab('cn' + j);
+      if (!label) return;
+      const pen = label.parentNode.querySelector('.edit');
+      pen.hidden = true;
+      const box = document.createElement('input');
+      box.value = thisCourse().comps[j].name;
+      box.placeholder = 'Component';
+      label.replaceWith(box);
+      box.focus();
+      box.select();
+
+      box.oninput = () => setComp(j, 'name', box.value);
+      box.onblur = () => {
+        const back = document.createElement('b');
+        back.id = 'cn' + j;
+        back.textContent = thisCourse().comps[j].name || 'Component';
+        box.replaceWith(back);
+        pen.hidden = false;
       };
     }
 
-    
-    function refresh() {
-      const c = cur(), S = stats(c), t = c.tool;
+    function redoMath() {
+      const course = thisCourse(), S = crunch(course), tool = course.tool;
 
-      S.rows.forEach((r, j) => {
-        $('g' + j).textContent = pct(r.g);
-        c.comps[j].works.forEach((k, m) => {
-          const a = num(k.s), b = num(k.t);
-          $('p' + j + '_' + m).textContent =
-            (!isNaN(a) && b > 0) ? (a / b * 100).toFixed(1) + '%' : '';
+      S.rows.forEach((row, j) => {
+        grab('g' + j).textContent = asPercent(row.g);
+        let lastTotal = 10;
+        course.comps[j].works.forEach((work, m) => {
+          const sc = toNum(work.s), tot = toNum(work.t);
+          grab('p' + j + '_' + m).textContent =
+            (!isNaN(sc) && tot > 0) ? (sc / tot * 100).toFixed(1) + '%' : '';
+          const totalBox = grab('app').querySelector('[data-w="' + j + '"][data-r="' + m + '"][data-c="2"]');
+          if (totalBox) totalBox.placeholder = lastTotal;
+          if (tot > 0) lastTotal = tot;
         });
       });
 
-      const tw = $('tw');
-      const ok = Math.abs(S.W - 1) < 1e-6;
-      tw.textContent = (S.W * 100).toFixed(1) + '%' + (ok ? '' : ' (should be 100%)');
-      tw.className = ok ? 'good' : 'bad';
+      const twEl = grab('tw');
+      const weightsOk = Math.abs(S.W - 1) < 1e-6;
+      twEl.textContent = (S.W * 100).toFixed(1) + '%' + (weightsOk ? '' : ' (should be 100%)');
+      twEl.className = weightsOk ? 'good' : 'bad';
 
-      $('wg').textContent = (S.Wg * 100).toFixed(1) + '%';
-      $('cg').textContent = pct(S.G);
-      $('sd').innerHTML = '<b>' + pct(S.st) + '</b>';
+      grab('wg').textContent = (S.Wg * 100).toFixed(1) + '%';
+      grab('cg').textContent = asPercent(S.G);
+      grab('sd').innerHTML = '<b>' + asPercent(S.st) + '</b>';
 
-      const n = c.comps.length;
-      const X = Math.min(t.c, n - 1);
-      const Y = Math.min(t.mc, n - 1);
-      const up = v => Math.ceil(v * 100 - 1e-9) / 100;
+      const compCount = course.comps.length;
+      const targetIdx = Math.min(tool.c, compCount - 1);
+      const keepIdx = Math.min(tool.mc, compCount - 1);
+      const roundUp = v => Math.ceil(v * 100 - 1e-9) / 100;
 
-      /* Score needed for a target */
-      let a = 'Add a component first.';
-      if (X >= 0) {
-        const r = S.rows[X];
-        const T = num(t.t);
-        const tg = num(t.target) / 100;
+      const wantedStanding = toNum(tool.target) / 100;
+      const isLower = S.st !== null && !isNaN(wantedStanding) && wantedStanding < S.st - 1e-9;
+      grab('tgtNote').textContent = isLower ? 'lower than your current standing' : '';
 
-        if (!(r.w > 0)) {
-          a = 'Set a weight above 0 for this component.';
-        } else if (!(T > 0) || isNaN(tg)) {
-          a = 'Enter the total items and a target.';
+      let needText = 'Add a component first.';
+      if (targetIdx >= 0) {
+        const row = S.rows[targetIdx];
+        const nextTotal = toNum(tool.t);
+
+        if (!(row.w > 0)) {
+          needText = 'Set a weight above 0 for this component.';
+        } else if (!(nextTotal > 0) || isNaN(wantedStanding)) {
+          needText = 'Enter the total items and a target.';
         } else {
-          let o = 0, wo = 0;
-          S.rows.forEach((q, i) => {
-            if (i !== X && q.g !== null) {
-              o += q.w * q.g;
-              wo += q.w;
+          let othersEarned = 0, othersWeight = 0;
+          S.rows.forEach((other, i) => {
+            if (i !== targetIdx && other.g !== null) {
+              othersEarned += other.w * other.g;
+              othersWeight += other.w;
             }
           });
 
-          const s = ((tg * (wo + r.w) - o) / r.w) * (r.t + T) - r.s;
-          const mx = (o + r.w * (r.s + T) / (r.t + T)) / (wo + r.w);
-          const mn = (o + r.w * r.s / (r.t + T)) / (wo + r.w);
+          const needed = ((wantedStanding * (othersWeight + row.w) - othersEarned) / row.w) * (row.t + nextTotal) - row.s;
+          const bestCase = (othersEarned + row.w * (row.s + nextTotal) / (row.t + nextTotal)) / (othersWeight + row.w);
+          const worstCase = (othersEarned + row.w * row.s / (row.t + nextTotal)) / (othersWeight + row.w);
 
-          if (s <= 0) {
-            a = 'Any score works. Even 0 / ' + T + ' gives ' + pct(mn) + '.';
-          } else if (s > T + 1e-9) {
-            a = 'Not reachable. Full marks (' + T + ' / ' + T + ') gives only ' + pct(mx) + '.';
+          if (needed <= 0) {
+            needText = '0 / ' + nextTotal + ' already gets you <b>' + asPercent(worstCase) + '</b>, not ' + asPercent(wantedStanding) + '.';
+          } else if (needed > nextTotal + 1e-9) {
+            needText = 'Not reachable. Full marks (' + nextTotal + ' / ' + nextTotal + ') gives only ' + asPercent(bestCase) + '.';
           } else {
-            a = 'Score at least <b>' + up(s) + ' / ' + T + '</b> (' + (s / T * 100).toFixed(1) + '%)';
+            needText = 'To reach a standing of <b' + (isLower ? ' class="lower"' : '') + '>' + asPercent(wantedStanding) + '</b>, score at least <b>' + roundUp(needed) + ' / ' + nextTotal + '</b> (' + (needed / nextTotal * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[targetIdx].name || 'component') + '</b>.';
           }
         }
       }
-      $('need').innerHTML = a;
+      grab('need').innerHTML = needText;
 
-      /* Score to keep your standing */
-      let b = 'Add a component first.';
-      if (Y >= 0) {
-        const r = S.rows[Y];
-        const T = num(t.mt);
+      let keepText = 'Add a component first.';
+      if (keepIdx >= 0) {
+        const row = S.rows[keepIdx];
+        const nextTotal = toNum(tool.mt);
 
         if (S.st === null) {
-          b = 'Enter scores first.';
-        } else if (!(T > 0)) {
-          b = 'Enter the total items.';
+          keepText = 'Enter scores first.';
+        } else if (!(nextTotal > 0)) {
+          keepText = 'Enter the total items.';
         } else {
-          const g = r.g !== null ? r.g : S.st;
-          b = 'Score at least <b>' + up(g * T) + ' / ' + T + '</b> (' + (g * 100).toFixed(1) + '%)';
+          const baseline = row.g !== null ? row.g : S.st;
+          keepText = 'To keep your standing of <b>' + asPercent(S.st) + '</b>, score at least <b>' + roundUp(baseline * nextTotal) + ' / ' + nextTotal + '</b> (' + (baseline * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[keepIdx].name || 'component') + '</b>.';
         }
       }
-      $('keep').innerHTML = b;
+      grab('keep').innerHTML = keepText;
     }
 
-    /* ---------- Setters / actions ---------- */
-
-    function setC(j, f, v) {
-      cur().comps[j][f] = v;
-      save();
-      refresh();
-      if (f === 'name') refreshOpts();
+    function setComp(j, field, value) {
+      thisCourse().comps[j][field] = value;
+      saveStuff();
+      redoMath();
+      if (field === 'name') refreshDropdowns();
     }
 
-    function refreshOpts() {
-      const c = cur(), t = c.tool;
-      const sel = $('app').querySelectorAll('select');
-      if (sel[0]) sel[0].innerHTML = opts(c, t.c);
-      if (sel[1]) sel[1].innerHTML = opts(c, t.mc);
+    function refreshDropdowns() {
+      const course = thisCourse(), tool = course.tool;
+      const dropdowns = grab('app').querySelectorAll('select');
+      if (dropdowns[0]) dropdowns[0].innerHTML = optionList(course, tool.c);
+      if (dropdowns[1]) dropdowns[1].innerHTML = optionList(course, tool.mc);
     }
 
-    function setW(j, m, f, v) {
-      cur().comps[j].works[m][f] = v;
-      save();
-      refresh();
+    function setWork(j, m, field, value) {
+      thisCourse().comps[j].works[m][field] = value;
+      saveStuff();
+      redoMath();
     }
 
-    function setT(f, v) {
-      cur().tool[f] = v;
-      save();
-      refresh();
+    function changeTargetComp(dropdown, field, totalField) {
+      const course = thisCourse(), picked = +dropdown.value;
+      course.tool[field] = picked;
+      const comp = course.comps[picked];
+      if (comp) {
+        for (let i = comp.works.length - 1; i >= 0; i--) {
+          const tot = toNum(comp.works[i].t);
+          if (tot > 0) {
+            course.tool[totalField] = tot;
+            break;
+          }
+        }
+      }
+      const totalBox = dropdown.closest('.f').querySelector('input');
+      if (totalBox) totalBox.value = course.tool[totalField] == null ? '' : course.tool[totalField];
+      saveStuff();
+      redoMath();
+    }
+
+    function setTool(field, value) {
+      thisCourse().tool[field] = value;
+      saveStuff();
+      redoMath();
     }
 
     function addComp() {
-      cur().comps.push({ name: '', w: 0, works: [] });
-      save();
-      render();
+      const comps = thisCourse().comps;
+      comps.push({ name: '', w: 0, works: [] });
+      saveStuff();
+      drawEverything();
+      renameComp(comps.length - 1);
     }
 
     function delComp(j) {
-      cur().comps.splice(j, 1);
-      save();
-      render();
+      thisCourse().comps.splice(j, 1);
+      saveStuff();
+      drawEverything();
     }
 
     function addWork(j) {
-      const w = cur().comps[j].works;
-      w.push({ n: '', s: '', t: '' });
-      save();
-      render();
-      const el = $('app').querySelector('[data-w="' + j + '"][data-r="' + (w.length - 1) + '"][data-c="0"]');
-      if (el) el.focus();
+      const works = thisCourse().comps[j].works;
+      works.push({ n: '', s: '', t: '' });
+      saveStuff();
+      drawEverything();
+      const firstBox = grab('app').querySelector('[data-w="' + j + '"][data-r="' + (works.length - 1) + '"][data-c="0"]');
+      if (firstBox) firstBox.focus();
     }
 
     function delWork(j, m) {
-      cur().comps[j].works.splice(m, 1);
-      save();
-      render();
+      thisCourse().comps[j].works.splice(m, 1);
+      saveStuff();
+      drawEverything();
     }
 
-    function pick(i) {
-      D.cur = i;
-      save();
-      render();
+    function switchCourse(i) {
+      allData.cur = i;
+      saveStuff();
+      drawEverything();
     }
 
     function addCourse() {
-      D.courses.push(mk('Course ' + (D.courses.length + 1)));
-      D.cur = D.courses.length - 1;
-      save();
-      render();
+      allData.courses.push(makeCourse('Course ' + (allData.courses.length + 1)));
+      allData.cur = allData.courses.length - 1;
+      saveStuff();
+      drawEverything();
     }
 
-    function delCourse(b) {
-      if (!b.dataset.s) {
-        b.dataset.s = 1;
-        b.textContent = 'Click again to delete';
+    function dupCourse() {
+      const oldCur = allData.cur;
+      const copy = JSON.parse(JSON.stringify(thisCourse()));
+      allData.courses.push(copy);
+      allData.cur = allData.courses.length - 1;
+      if (!saveStuff()) {
+        allData.courses.pop();
+        allData.cur = oldCur;
+      }
+      drawEverything();
+    }
+
+    function delCourse(btn) {
+      if (!btn.dataset.s) {
+        btn.dataset.s = 1;
+        btn.textContent = 'Click again to delete';
         return;
       }
-      D.courses.splice(D.cur, 1);
-      if (!D.courses.length) D.courses.push(mk('Course 1'));
-      D.cur = Math.min(D.cur, D.courses.length - 1);
-      save();
-      render();
+      allData.courses.splice(allData.cur, 1);
+      if (!allData.courses.length) allData.courses.push(makeCourse('Course 1'));
+      allData.cur = Math.min(allData.cur, allData.courses.length - 1);
+      saveStuff();
+      drawEverything();
     }
 
-    function delImg(i) {
-      cur().images.splice(i, 1);
-      save();
-      render();
+    function removeImage(i) {
+      thisCourse().images.splice(i, 1);
+      saveStuff();
+      drawEverything();
     }
 
-    function addFiles(files) {
+    function handleImages(files) {
       [...files]
         .filter(f => f.type.indexOf('image/') === 0)
         .forEach(f => {
-          const fr = new FileReader();
+          const reader = new FileReader();
 
-          fr.onload = () => {
-            const im = new Image();
+          reader.onload = () => {
+            const pic = new Image();
 
-            im.onload = () => {
-              const k = Math.min(1, 1400 / im.width);
-              const cv = document.createElement('canvas');
-              cv.width = Math.round(im.width * k);
-              cv.height = Math.round(im.height * k);
-              cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            pic.onload = () => {
+              const scale = Math.min(1, 1400 / pic.width);
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(pic.width * scale);
+              canvas.height = Math.round(pic.height * scale);
+              canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height);
 
-              const c = cur();
-              c.images.push(cv.toDataURL('image/jpeg', 0.8));
-              if (!save()) c.images.pop();
-              render();
+              const course = thisCourse();
+              course.images.push(canvas.toDataURL('image/jpeg', 0.8));
+              if (!saveStuff()) course.images.pop();
+              drawEverything();
             };
 
-            im.src = fr.result;
+            pic.src = reader.result;
           };
 
-          fr.readAsDataURL(f);
+          reader.readAsDataURL(f);
         });
     }
 
     document.addEventListener('paste', e => {
-      const items = [...((e.clipboardData && e.clipboardData.items) || [])]
+      const pasted = [...((e.clipboardData && e.clipboardData.items) || [])]
         .filter(i => i.type.indexOf('image/') === 0);
 
-      if (items.length) {
+      if (pasted.length) {
         e.preventDefault();
-        addFiles(items.map(i => i.getAsFile()));
+        handleImages(pasted.map(i => i.getAsFile()));
       }
     });
 
-    render();
+    let activeComp = null;
+    ['mouseover', 'pointerdown', 'focusin'].forEach(evName => {
+      grab('app').addEventListener(evName, e => {
+        const box = e.target.closest ? e.target.closest('.cp') : null;
+        if (box) activeComp = +box.dataset.j;
+      });
+    });
+
+    document.addEventListener('keydown', e => {
+      const spot = e.target;
+
+      if (spot.tagName === 'INPUT' && spot.type !== 'file') {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          spot.blur();
+          return;
+        }
+      }
+
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (e.code === 'KeyC') {
+        e.preventDefault();
+        addComp();
+      } else if (e.code === 'KeyW') {
+        e.preventDefault();
+        const comps = thisCourse().comps;
+        if (!comps.length) return;
+        const lastIdx = comps.length - 1;
+        addWork(activeComp !== null && activeComp <= lastIdx ? activeComp : lastIdx);
+      }
+    });
+
+    drawEverything();
   </script>
 </body>
 
