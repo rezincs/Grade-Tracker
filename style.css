@@ -1,7 +1,8 @@
 /* colors --
-   black: #000000
+   green: #00563F
+   light green: #E6F0EC
    white: #FFFFFF
-   green: #00563F -- */
+   gray (buttons): #DFDFDF -- */
 
 :root {
   color-scheme: light;
@@ -11,88 +12,64 @@
 }
 
 html {
-  background: #fff;
+  background: #cfe3da;
 }
 
 body {
-  background: #fff;
+  background: #fefefe;
   color: #000;
-  font: 14px/1.4 "Trebuchet MS", Verdana, Geneva, sans-serif;
+  font: 13px/1.4 Tahoma, Verdana, Geneva, sans-serif;
   box-sizing: border-box;
   margin: 14px auto;
   padding: 10px;
   max-width: 820px;
-  border: 3px solid #000;
+  border: 3px solid #00563F;
 }
 
 h1 {
-  background: #000;
+  background: #00563F;
   color: #fff;
   font-size: 22px;
-  text-transform: uppercase;
-  letter-spacing: 3px;
   margin: -10px -10px 12px;
-  padding: 10px 14px;
-  border-bottom: 5px double #fff;
-  outline: 3px solid #000;
-  outline-offset: -3px;
+  padding: 4px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
 }
 
 h3 {
-  background: #000;
+  background: #00563F;
   color: #fff;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 2px;
   margin: 18px 0 8px;
-  padding: 4px 10px;
+  padding: 3px 8px;
 }
 
 p {
   margin: 8px 0;
 }
 
+summary {
+  cursor: pointer;
+}
+
 .sm {
   font-size: 12px;
-  color: #000;
 }
 
 .bad {
-  color: #000;
+  color: #cc0000;
   font-weight: bold;
-  text-decoration: underline;
 }
 
 #tw.good {
   color: #00563F;
 }
 
-#tw.bad {
-  color: #cc0000;
-}
-
 #note {
-  background: #fff;
-  border: 2px dashed #000;
-  padding: 6px 8px;
-}
-
-button.edit {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  padding: 0 4px;
-  vertical-align: middle;
-}
-
-button.edit svg {
-  display: block;
-}
-
-button.edit:hover,
-button.edit:active {
-  background: none;
-  transform: none;
+  background: #ffffe1;
+  border: 1px solid #000;
+  padding: 4px 8px;
 }
 
 table {
@@ -102,8 +79,12 @@ table {
 
 td,
 th {
-  border: 1px solid #000;
+  border: 1px solid #00563F;
   padding: 4px;
+}
+
+h3 + table {
+  border: 0;
 }
 
 h3 + table td:nth-child(2) {
@@ -112,27 +93,23 @@ h3 + table td:nth-child(2) {
   text-align: right;
 }
 
-h3 + table {
-  border: 0;
-}
-
 td.cm {
   border: 0;
   font-size: 11px;
   font-style: italic;
-  font-weight: normal;
   text-align: left;
   color: #777;
   padding-left: 8px;
 }
 
 table.cp {
-  border: 2px solid #000;
+  border: 2px solid #00563F;
   width: 100%;
 }
 
 table.cp > tbody > tr:first-child > td {
-  border-bottom: 2px solid #000;
+  background: #E6F0EC;
+  border-bottom: 2px solid #00563F;
 }
 
 table.cp > tbody > tr:first-child > td:nth-child(2) { width: 11em; }
@@ -146,15 +123,13 @@ table.in th {
 }
 
 table.in th {
-  background: #000;
+  background: #00563F;
   color: #fff;
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
 }
 
 table.in td {
-  border-bottom: 1px dotted #000;
+  border-bottom: 1px dotted #999;
 }
 
 input,
@@ -163,19 +138,21 @@ button {
   font: inherit;
 }
 
+/* sunken boxes */
 input,
 select {
-  border: 2px solid #000;
+  border: 1px solid;
+  border-color: #404040 #c0c0c0 #c0c0c0 #404040;
+  box-shadow: inset 1px 1px #808080;
   border-radius: 0;
   background: #fff;
   color: #000;
-  padding: 2px 4px;
+  padding: 3px 5px;
 }
 
 input:focus,
 select:focus {
-  outline: 2px dotted #000;
-  outline-offset: 1px;
+  outline: 2px solid #000;
 }
 
 input[type=number] {
@@ -183,24 +160,33 @@ input[type=number] {
 }
 
 button {
-  background: #fff;
+  background: #DFDFDF;
   color: #000;
-  border: 2px solid #000;
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
   border-radius: 0;
   padding: 2px 8px;
-  font-weight: bold;
   cursor: pointer;
-  box-shadow: 2px 2px 0 #000;
 }
 
 button:hover {
-  background: #000;
-  color: #fff;
+  background: #E6F0EC;
 }
 
 button:active {
-  box-shadow: none;
-  transform: translate(2px, 2px);
+  border-color: #404040 #fff #fff #404040;
+}
+
+button.edit,
+button.edit:hover {
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+button.edit svg {
+  display: block;
 }
 
 #nav {
@@ -212,21 +198,29 @@ button:active {
 }
 
 #nav b {
-  background: #000;
+  background: #00563F;
   color: #fff;
-  border: 2px solid #000;
   padding: 3px 8px;
   margin-right: 2px;
 }
 
-#need,
-#keep {
-  background: #fff;
-  border: 2px dashed #000;
-  padding: 6px 8px;
-  display: inline-block;
+/* target tools: labels and boxes line up */
+.f label {
+  display: grid;
+  grid-template-columns: 9em auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0;
 }
 
+#need,
+#keep {
+  display: inline-block;
+  background: #E6F0EC;
+  border: 1px solid #00563F;
+  padding: 6px 8px;
+}
 
 #sd,
 b[id^="g"],
@@ -241,10 +235,10 @@ b[id^="g"],
 
 img {
   max-width: 240px;
-  border: 3px solid #000;
+  border: 1px solid;
+  border-color: #404040 #c0c0c0 #c0c0c0 #404040;
   padding: 2px;
   background: #fff;
-  box-shadow: 3px 3px 0 #000;
   display: block;
   cursor: pointer;
 }
