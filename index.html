@@ -6,7 +6,7 @@
   <title>UP Grade Tracker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" sizes="180x180" href="favicon/favicon-180.png"
+  <link rel="icon" sizes="180x180" href="favicon/favicon.svg"
 </head>
 
 <body>
@@ -32,6 +32,7 @@
   <p class="sm">
     <button onclick="exportData()">Export</button>
     <button onclick="$('imp').click()">Import</button>
+    <button onclick="clearAll(this)">Clear all data</button>
     <input type="file" id="imp" accept=".json,application/json" onchange="importData(this.files[0])" hidden>
     <span id="ok"></span>
   </p>
@@ -105,6 +106,16 @@
       $('note').hidden = false;
     }
 
+    function clearAll(b) {
+      if (!b.dataset.s) {
+        b.dataset.s = 1;
+        b.textContent = 'Click again to clear';
+        return;
+      }
+      localStorage.removeItem(K);
+      location.reload();
+    }
+    
     function exportData() {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], { type: 'application/json' }));
