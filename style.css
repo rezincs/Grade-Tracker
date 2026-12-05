@@ -162,6 +162,12 @@ input[type=number] {
   width: 5.5em;
 }
 
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 button {
   background: #DFDFDF;
   color: #000;
@@ -316,3 +322,4 @@ img.big {
 .wb.close::after {
   transform: rotate(-45deg);
 }
+
