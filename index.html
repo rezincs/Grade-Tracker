@@ -296,7 +296,7 @@
         '<label>Total items <input placeholder="100" type="number" min="0" value="' + esc(t.mt) + '" oninput="setT(\'mt\',this.value)"></label>' +
         '</div>' +
         '<p id="keep"></p>' +
-        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the estimated total items. For "Score needed for a target", also enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to stay where you are now, which is your current grade in that component, or your overall standing if the component has no work yet.</p>';
+        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the estimated total items <b>while leaving your scores blank.</b> For "Score needed for a target", also enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to stay where you are now, which is your current grade in that component, or your overall standing if the component has no work yet.</p>';
 
       $('app').innerHTML = h;
       $('app').addEventListener('keydown', e => {
