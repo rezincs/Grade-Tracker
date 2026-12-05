@@ -65,8 +65,6 @@
     <button onclick="backupData()">Export</button>
     <button onclick="grab('imp').click()">Import</button>
     <button onclick="wipeAll(this)">Clear all data</button><br><br>
-    <button onclick="undo()">Undo</button>
-    <button onclick="redo()">Redo</button>
     <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
     <span id="ok"></span>
   </p>
@@ -418,7 +416,7 @@
           '</td></tr></table>';
       });
 
-      html += '<p><button onclick="addComp()">+ add component</button></p>';
+      html += '<p class="row"><button onclick="addComp()">+ add component</button><span><button onclick="undo()">Undo</button> <button onclick="redo()">Redo</button></span></p>';
 
       html +=
         '<h3>Score needed for a target</h3>' +
