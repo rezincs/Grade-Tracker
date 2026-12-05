@@ -5,6 +5,10 @@
    gray (buttons): #DFDFDF -- */
 
 :root {
+  --main: #00563F;
+  --light: #E6F0EC;
+  --bg: #cfe3da;
+  --on: #fff;
   color-scheme: light;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
@@ -12,7 +16,7 @@
 }
 
 html {
-  background: #cfe3da;
+  background: var(--bg);
 }
 
 body {
@@ -23,12 +27,12 @@ body {
   margin: 14px auto;
   padding: 10px;
   max-width: 820px;
-  border: 3px solid #00563F;
+  border: 3px solid var(--main);
 }
 
 h1 {
-  background: #00563F;
-  color: #fff;
+  background: var(--main);
+  color: var(--on);
   font-size: 22px;
   margin: -10px -10px 12px;
   padding: 4px 8px;
@@ -38,8 +42,8 @@ h1 {
 }
 
 h3 {
-  background: #00563F;
-  color: #fff;
+  background: var(--main);
+  color: var(--on);
   font-size: 13px;
   margin: 18px 0 8px;
   padding: 3px 8px;
@@ -63,7 +67,7 @@ summary {
 }
 
 #tw.good {
-  color: #00563F;
+  color: var(--main);
 }
 
 #note {
@@ -79,7 +83,7 @@ table {
 
 td,
 th {
-  border: 1px solid #00563F;
+  border: 1px solid var(--main);
   padding: 4px;
 }
 
@@ -103,13 +107,13 @@ td.cm {
 }
 
 table.cp {
-  border: 2px solid #00563F;
+  border: 2px solid var(--main);
   width: 100%;
 }
 
 table.cp > tbody > tr:first-child > td {
-  background: #E6F0EC;
-  border-bottom: 2px solid #00563F;
+  background: var(--light);
+  border-bottom: 2px solid var(--main);
 }
 
 table.cp > tbody > tr:first-child > td:nth-child(2) { width: 11em; }
@@ -123,8 +127,8 @@ table.in th {
 }
 
 table.in th {
-  background: #00563F;
-  color: #fff;
+  background: var(--main);
+  color: var(--on);
   font-size: 11px;
 }
 
@@ -138,7 +142,6 @@ button {
   font: inherit;
 }
 
-/* sunken boxes */
 input,
 select {
   border: 1px solid;
@@ -170,7 +173,7 @@ button {
 }
 
 button:hover {
-  background: #E6F0EC;
+  background: var(--light);
 }
 
 button:active {
@@ -198,13 +201,12 @@ button.edit svg {
 }
 
 #nav b {
-  background: #00563F;
-  color: #fff;
+  background: var(--main);
+  color: var(--on);
   padding: 3px 8px;
   margin-right: 2px;
 }
 
-/* target tools: labels and boxes line up */
 .f label {
   display: grid;
   grid-template-columns: 9em auto auto;
@@ -217,8 +219,8 @@ button.edit svg {
 #need,
 #keep {
   display: inline-block;
-  background: #E6F0EC;
-  border: 1px solid #00563F;
+  background: var(--light);
+  border: 1px solid var(--main);
   padding: 6px 8px;
 }
 
@@ -226,11 +228,19 @@ button.edit svg {
 b[id^="g"],
 #need,
 #keep {
-  color: #00563F;
+  color: var(--main);
 }
 
 #sd {
   font-size: 18px;
+}
+
+.lower {
+  color: #cc0000;
+}
+
+#tgtNote {
+  margin-left: 6px;
 }
 
 img {
@@ -251,4 +261,58 @@ img.big {
   display: inline-block;
   vertical-align: top;
   margin: 0 10px 10px 0;
+}
+
+.wbs {
+  align-self: center;
+  display: flex;
+  user-select: none;
+}
+
+.wb {
+  box-sizing: border-box;
+  position: relative;
+  width: 18px;
+  height: 16px;
+  margin-left: 3px;
+  background: #DFDFDF;
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+}
+
+.wb.min::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  width: 7px;
+  height: 2px;
+  background: #000;
+}
+
+.wb.max::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  width: 8px;
+  height: 7px;
+  border: 1px solid #000;
+  border-top-width: 2px;
+}
+
+.wb.close::before,
+.wb.close::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 5px;
+  width: 10px;
+  height: 2px;
+  background: #000;
+  transform: rotate(45deg);
+}
+
+.wb.close::after {
+  transform: rotate(-45deg);
 }
