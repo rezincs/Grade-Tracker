@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <title>UP Grade Tracker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Inter:wght@300&display=swap">    
   <link rel="stylesheet" href="style.css">
   <link rel="icon" sizes="180x180" href="favicon/favicon-180.png">
   <link rel="apple-touch-icon" href="favicon/favicon-180.png">
@@ -47,7 +48,7 @@
 
   <details id="how" class="sm" open>
   <summary><b>How to use:</b></summary>
-  1. You may input your course guide <b>optionally</b> and paste it under "course guide" as reference. Since each course varies, the site uses percentage which you may transmute using your course guide.<br>
+  1. Edit the "grade transmutation" table to match your course guide (it starts as a placeholder). Type the lowest percent of each rating and the upper end fills itself. The tracker works in percentages, and the table turns your standing into a rating.<br>
   2. Add "components" based on your course guide, along with their respective weight percentage (e.g. Lecture Exams - 60%, Written Works - 15%, Final Exams - 25%), ensure that it equates to 100%. The tracker is fully customizable, so it works for any course. Refer to your activities on google classroom or personal portfolio.<br>
   3. Add "work" for each task and activity. Name each one however you like, since the scores matter most. Make sure you enter the correct score and total for each activity.<br>
   4. To predict your scores, the tracker integrates activities you haven't taken yet on missing components (e.g. Final Exams), which reflects on "Weight Graded" and your "Standing".<br>
@@ -64,7 +65,7 @@
   <p class="sm">
     <button onclick="backupData()">Export</button>
     <button onclick="grab('imp').click()">Import</button>
-    <button onclick="wipeAll(this)">Clear all data</button><br><br>
+    <button onclick="wipeAll(this)">Clear Data</button><br><br>
     <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
     <span id="ok"></span>
   </p>
@@ -77,6 +78,13 @@
   <div id="app"></div>
   <p id="msg" class="bad"></p>
 
+  <div id="mod" hidden onclick="this.hidden=true">
+    <div class="win" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <h3><span id="mt"></span><span class="wbs"><span class="wb close"></span></span></h3>
+      <p id="mb"></p>
+    </div>
+  </div>
+
   <script>
     const ANNOUNCEMENT = 'added web manifest, should work offline now if u download as an app at the search bar. -Rez';
 
@@ -85,10 +93,14 @@
 
     const PEN = '<svg width="12" height="12" viewBox="185 175 430 450" fill="none" stroke="#000" stroke-width="40"><path d="M392 240H217V592H567V381"/><path d="M501 215L575 290L402 461L315 475L327 388Z"/></svg>';
 
+    const RATINGS = ['1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '4.00', '5.00'];
+    const LOWS = [96, 92, 88, 84, 80, 76, 72, 68, 64, 60, 0];
+    const defaultScale = () => RATINGS.map((r, i) => ({ lo: String(LOWS[i]), r }));
+
     function makeCourse(courseName, startingComps) {
       return {
         name: courseName,
-        images: [],
+        scale: defaultScale(),
         comps: (startingComps || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
         tool: Object.assign({}, TOOL_DEFAULTS)
       };
@@ -113,14 +125,36 @@
       Object.assign(allData.courses[0].tool, { c: 2, target: 85, mc: 2 });
     }
 
+    allData.courses.forEach(c => { if (!Array.isArray(c.scale)) c.scale = defaultScale(); });
+
     const grab = id => document.getElementById(id);
     const safe = s => String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;');
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
     const toNum = v => (v === '' || v == null) ? NaN : +v;
     const asPercent = x => x == null ? '–' : (x * 100).toFixed(2) + '%';
+    const roundUp = v => Math.ceil(v * 100 - 1e-9) / 100;
     const thisCourse = () => allData.courses[allData.cur];
+
+    function scaleHi(sc, i) {
+      if (!i) return '100';
+      const s = String(sc[i - 1].lo), v = parseFloat(s);
+      if (isNaN(v)) return '';
+      const d = s.indexOf('.') < 0 ? 0 : s.length - s.indexOf('.') - 1;
+      return (v - Math.pow(10, -d)).toFixed(d);
+    }
+    
+    const rowIdx = (c, st) => {
+      if (st == null) return -1;
+      const d = Math.max(0, ...c.scale.map(r => { const s = String(r.lo), k = s.indexOf('.'); return k < 0 ? 0 : s.length - k - 1; }));
+      const p = Math.round(st * 100 * 10 ** d + 1e-6) / 10 ** d;
+      return c.scale.findIndex(r => !isNaN(toNum(r.lo)) && p >= toNum(r.lo));
+    };
+    
+    const ratingOf = (c, st) => { const i = rowIdx(c, st); return i < 0 ? null : (c.scale[i].r || null); };
 
     function showMsg(text) {
       grab('msg').textContent = text || '';
@@ -133,11 +167,11 @@
         showMsg('');
         return true;
       } catch (e) {
-        showMsg('Could not save: browser storage is full. Remove an image.');
+        showMsg('Could not save: browser storage is full.');
         return false;
       }
     }
-    
+
     const hist = new Map();
     const shape = c => c.comps.map(p => p.works.length).join();
     function H(c) {
@@ -149,13 +183,13 @@
     function record() {
       if (replaying) return;
       const c = thisCourse(), h = H(c);
-      if (shape(c) !== h.shape) {         
+      if (shape(c) !== h.shape) {
         h.undo.push(h.last);
         if (h.undo.length > 100) h.undo.shift();
         h.redo = [];
         h.shape = shape(c);
       }
-      h.last = JSON.stringify(c.comps);   
+      h.last = JSON.stringify(c.comps);
     }
 
     function travel(from, to) {
@@ -176,28 +210,13 @@
 
     document.addEventListener('focusin', e => { valueAtFocus = e.target.value; });
 
-    document.addEventListener('keydown', e => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      const wantsUndo = k === 'z' && !e.shiftKey;
-      const wantsRedo = k === 'y' || (k === 'z' && e.shiftKey);
-      if (!wantsUndo && !wantsRedo) return;
-      const el = document.activeElement;
-      const inBox = el && el.tagName === 'INPUT' && el.type !== 'file';
-      // in a box: the browser undoes/redoes the letters itself
-      if (inBox && (wantsRedo || el.value !== valueAtFocus)) return;
-      e.preventDefault();
-      wantsRedo ? redo() : undo();
-    });
-
     H(thisCourse());
-    
+
     if (ANNOUNCEMENT) {
       grab('note').textContent = ANNOUNCEMENT;
       grab('note').hidden = false;
     }
 
-    
     try {
       if (localStorage.getItem('gradeTrackerSeen')) {
         grab('how').open = false;
@@ -243,12 +262,7 @@
     }
 
     function backupData() {
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(allData)], { type: 'application/json' }));
-      link.download = 'grade-tracker-backup.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      saveBlob(new Blob([JSON.stringify(allData)], { type: 'application/json' }), 'grade-tracker-backup.json');
       grab('ok').textContent = 'Exported.';
     }
 
@@ -269,15 +283,25 @@
             throw 0;
           }
 
+          const asText = v => typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : '');
+          const asValue = v => (typeof v === 'string' || typeof v === 'number') ? v : '';
+
           incoming.courses.forEach(c => {
             c.name = String(c.name == null ? '' : c.name);
-            c.images = (Array.isArray(c.images) ? c.images : []).filter(
-              s => typeof s === 'string' && /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(s)
-            );
+            c.scale = Array.isArray(c.scale)
+              ? c.scale.filter(k => k && typeof k === 'object').map(k => ({ lo: asValue(k.lo), r: asText(k.r) }))
+              : defaultScale();
             c.tool = Object.assign({}, TOOL_DEFAULTS, c.tool);
             c.comps = c.comps.filter(p => p && typeof p === 'object');
             c.comps.forEach(p => {
+              p.name = asText(p.name);
+              p.w = asValue(p.w);
               p.works = (Array.isArray(p.works) ? p.works : []).filter(k => k && typeof k === 'object');
+              p.works.forEach(k => {
+                k.n = asText(k.n);
+                k.s = asValue(k.s);
+                k.t = asValue(k.t);
+              });
             });
           });
 
@@ -330,6 +354,354 @@
       };
     }
 
+    function saveBlob(blob, name) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    const fileSafe = s => (String(s || '').replace(/[\\/:*?"<>|]+/g, '').trim() || 'course');
+
+    function makeZip(files) {
+      const enc = new TextEncoder();
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        table[i] = c >>> 0;
+      }
+      const crc32 = buf => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < buf.length; i++) c = table[(c ^ buf[i]) & 255] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+      const u16 = v => [v & 255, (v >>> 8) & 255];
+      const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+      const parts = [], central = [];
+      let offset = 0;
+
+      files.forEach(f => {
+        const name = enc.encode(f.name), data = enc.encode(f.text);
+        const crc = crc32(data), size = data.length;
+        const local = new Uint8Array([
+          0x50, 0x4b, 3, 4, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21),
+          ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0)
+        ]);
+        parts.push(local, name, data);
+        central.push(new Uint8Array([
+          0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21),
+          ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0), ...u16(0),
+          ...u16(0), ...u16(0), ...u32(0), ...u32(offset)
+        ]), name);
+        offset += local.length + name.length + size;
+      });
+
+      const cdSize = central.reduce((a, p) => a + p.length, 0);
+      const end = new Uint8Array([
+        0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length),
+        ...u32(cdSize), ...u32(offset), ...u16(0)
+      ]);
+      return new Blob([...parts, ...central, end], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+    }
+
+    function themeColors() {
+      const css = getComputedStyle(document.documentElement);
+      const hex = v => {
+        v = String(v || '').trim().toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(v)) return v.slice(1).toUpperCase();
+        if (v === '#fff') return 'FFFFFF';
+        if (v === '#000') return '000000';
+        return null;
+      };
+      return {
+        main: hex(css.getPropertyValue('--main')) || '00563F',
+        light: hex(css.getPropertyValue('--light')) || 'E6F0EC',
+        on: hex(css.getPropertyValue('--on')) || 'FFFFFF'
+      };
+    }
+
+    function exportExcel() {
+      const courses = allData.courses, C = themeColors();
+      const esc = s => String(s == null ? '' : s)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const COLS = 'ABCDEFGHIJKLMNO';
+      const ref = (r, c) => COLS[c] + r;
+
+      const sheet = () => {
+        const grid = {}, rowAttr = {};
+        const put = (r, c, xml) => { (grid[r] = grid[r] || {})[c] = xml; };
+        return {
+          rowAttr,
+          blank: (r, c, s) => put(r, c, '<c r="' + ref(r, c) + '" s="' + s + '"/>'),
+          str: (r, c, text, s) => put(r, c,
+            '<c r="' + ref(r, c) + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + esc(text) + '</t></is></c>'),
+          num: (r, c, v, s) => put(r, c, '<c r="' + ref(r, c) + '" s="' + s + '"><v>' + v + '</v></c>'),
+          fml: (r, c, f, cached, s) => put(r, c,
+            '<c r="' + ref(r, c) + '" s="' + s + '"' + (typeof cached === 'string' ? ' t="str"' : '') + '>' +
+            '<f>' + esc(f) + '</f><v>' + esc(cached) + '</v></c>'),
+          xml: () => Object.keys(grid).map(Number).sort((a, b) => a - b).map(n =>
+            '<row r="' + n + '"' + (rowAttr[n] || '') + '>' +
+            Object.keys(grid[n]).map(Number).sort((a, b) => a - b).map(c => grid[n][c]).join('') + '</row>'
+          ).join('')
+        };
+      };
+
+      const TITLE = 1, HL = 2, HC = 3, INT = 4, INN = 5, CN = 6, CP = 7, SL = 8, SV = 9, GL = 10, GV = 11, NOTE = 12;
+
+      const used = ['summary'];
+      const tabNames = courses.map((c, i) => {
+        let base = (String(c.name || '').replace(/[\\/?*\[\]:]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Course ' + (i + 1)).slice(0, 31);
+        let name = base, k = 2;
+        while (used.indexOf(name.toLowerCase()) >= 0) {
+          const tag = ' (' + k++ + ')';
+          name = base.slice(0, 31 - tag.length) + tag;
+        }
+        used.push(name.toLowerCase());
+        return name;
+      });
+
+      const FIRST = 9, SPARE = 20;
+
+      const courseSheet = (course) => {
+        const S = crunch(course);
+        const sh = sheet();
+        const names = course.comps.map((p, j) => p.name || 'Component ' + (j + 1));
+        const flat = [];
+        course.comps.forEach((p, j) => p.works.forEach(w => flat.push({ n: names[j], w })));
+        const LAST = FIRST + course.comps.length + SPARE - 1;
+        const WEND = FIRST + Math.max(300, flat.length + 200) - 1;
+        const wr = col => '$' + col + '$' + FIRST + ':$' + col + '$' + WEND;
+
+        sh.str(1, 0, course.name || 'Course', TITLE);
+        for (let c = 1; c < 11; c++) sh.blank(1, c, TITLE);
+        sh.rowAttr[1] = ' ht="28" customHeight="1"';
+        sh.str(2, 0, 'Left: components and weights. Right: every score. Type a new component in the next empty row on the left, then pick it from the dropdown when adding a score on the right. To make another course, right-click this tab, choose Move or Copy, tick Create a copy, rename it, and add its tab name on the Summary tab.', NOTE);
+        for (let c = 1; c < 11; c++) sh.blank(2, c, NOTE);
+        sh.rowAttr[2] = ' ht="40" customHeight="1"';
+
+        const rngB = 'B' + FIRST + ':B' + LAST, rngE = 'E' + FIRST + ':E' + LAST;
+        sh.str(3, 0, 'Total weight', SL);
+        sh.fml(3, 1, 'SUM(' + rngB + ')/100', S.W, SV);
+        sh.str(4, 0, 'Weight graded', SL);
+        sh.fml(4, 1, 'SUMPRODUCT(--ISNUMBER(' + rngE + '),' + rngB + ')/100', S.Wg, SV);
+        sh.str(5, 0, 'Current grade', SL);
+        sh.fml(5, 1, 'SUMPRODUCT(' + rngB + ',' + rngE + ')/100', S.G, SV);
+        sh.str(6, 0, 'Standing', GL);
+        sh.fml(6, 1, 'IF(B4>0,B5/B4,"")', S.st === null ? '' : S.st, GV);
+        sh.rowAttr[6] = ' ht="24" customHeight="1"';
+
+        sh.str(8, 0, 'Component', HL);
+        ['Weight (%)', 'Score', 'Total', 'Grade'].forEach((h, i) => sh.str(8, i + 1, h, HC));
+        for (let i = 0; i < course.comps.length + SPARE; i++) {
+          const r = FIRST + i, comp = course.comps[i], row = comp ? S.rows[i] : null;
+          if (comp) sh.str(r, 0, names[i], INT); else sh.blank(r, 0, INT);
+          if (comp) sh.num(r, 1, toNum(comp.w) || 0, INN); else sh.blank(r, 1, INN);
+          const cond = '(' + wr('G') + '=$A' + r + ')*ISNUMBER(' + wr('I') + ')*ISNUMBER(' + wr('J') + ')*(' + wr('J') + '>0)';
+          sh.fml(r, 2, 'IF($A' + r + '="","",SUMPRODUCT(' + cond + ',' + wr('I') + '))', row ? row.s : '', CN);
+          sh.fml(r, 3, 'IF($A' + r + '="","",SUMPRODUCT(' + cond + ',' + wr('J') + '))', row ? row.t : '', CN);
+          sh.fml(r, 4, 'IF(AND(ISNUMBER(D' + r + '),D' + r + '>0),C' + r + '/D' + r + ',"")', row && row.g !== null ? row.g : '', CP);
+        }
+
+        sh.str(8, 6, 'Component', HL);
+        sh.str(8, 7, 'Work', HL);
+        ['Score', 'Total', '%'].forEach((h, i) => sh.str(8, i + 8, h, HC));
+        for (let r = FIRST; r <= WEND; r++) {
+          const item = flat[r - FIRST];
+          let val = '';
+          if (item) {
+            const sc = toNum(item.w.s), tot = toNum(item.w.t);
+            sh.str(r, 6, item.n, INT);
+            if (item.w.n) sh.str(r, 7, item.w.n, INT); else sh.blank(r, 7, INT);
+            if (!isNaN(sc)) sh.num(r, 8, sc, INN); else sh.blank(r, 8, INN);
+            if (!isNaN(tot)) sh.num(r, 9, tot, INN); else sh.blank(r, 9, INN);
+            if (!isNaN(sc) && !isNaN(tot) && tot > 0) val = sc / tot;
+          } else {
+            sh.blank(r, 6, INT); sh.blank(r, 7, INT); sh.blank(r, 8, INN); sh.blank(r, 9, INN);
+          }
+          sh.fml(r, 10, 'IF(AND(ISNUMBER(I' + r + '),ISNUMBER(J' + r + '),J' + r + '>0),I' + r + '/J' + r + ',"")', val, CP);
+        }
+
+        const sc = course.scale, end = FIRST + sc.length + 4;
+        const dec = Math.max(0, ...sc.map(r => (String(r.lo).split('.')[1] || '').length));
+        const lows = '$M$' + FIRST + ':$M$' + end;
+        sh.str(7, 0, 'Rating', GL);
+        sh.fml(7, 1, 'IF(ISNUMBER(B6),IFERROR(INDEX($O$' + FIRST + ':$O$' + end + ',MATCH(1,INDEX(ISNUMBER(' + lows + ')*(ROUND(B6*100,' + dec + ')>=' + lows + '),0),0)),"-"),"")', ratingOf(course, S.st) || '', GV);
+        ['Lowest %', 'Up to', 'Rating'].forEach((h, i) => sh.str(8, i + 12, h, HC));
+        for (let r = FIRST; r <= end; r++) {
+          const row = sc[r - FIRST], lo = row ? toNum(row.lo) : NaN;
+          if (isNaN(lo)) sh.blank(r, 12, INN); else sh.num(r, 12, lo, INN);
+          if (r === FIRST) sh.num(r, 13, 100, INN);
+          else sh.fml(r, 13, 'IF(ISNUMBER(M' + r + '),M' + (r - 1) + '-' + 10 ** -dec + ',"")', isNaN(lo) ? '' : +scaleHi(sc, r - FIRST), INN);
+          if (row) sh.str(r, 14, row.r, INT); else sh.blank(r, 14, INT);
+        }
+
+        return HEAD + '<worksheet xmlns="' + NS + '">' + tab +
+          '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
+          '<cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="14" customWidth="1"/>' +
+          '<col min="3" max="5" width="11" customWidth="1"/><col min="6" max="6" width="3" customWidth="1"/>' +
+          '<col min="7" max="7" width="24" customWidth="1"/><col min="8" max="8" width="28" customWidth="1"/>' +
+          '<col min="9" max="11" width="11" customWidth="1"/><col min="12" max="12" width="3" customWidth="1"/><col min="13" max="15" width="11" customWidth="1"/></cols>' +
+          '<sheetData>' + sh.xml() + '</sheetData>' +
+          '<mergeCells count="2"><mergeCell ref="A1:K1"/><mergeCell ref="A2:K2"/></mergeCells>' +
+          '<dataValidations count="1"><dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" ' +
+          'errorTitle="New component?" error="This component is not in the list on the left yet. Add it there first so it counts." ' +
+          'sqref="G' + FIRST + ':G' + WEND + '"><formula1>$A$' + FIRST + ':$A$' + LAST + '</formula1></dataValidation></dataValidations>' +
+          '</worksheet>';
+      };
+
+      const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+      const tab = '<sheetPr><tabColor rgb="FF' + C.main + '"/></sheetPr>';
+
+      const line = '<color rgb="FF' + C.main + '"/>';
+      const font = (extra, sz, color) =>
+        '<font>' + extra + '<sz val="' + sz + '"/>' + (color ? '<color rgb="FF' + color + '"/>' : '') + '<name val="Arial"/><family val="2"/></font>';
+      const xf = (fmt, fnt, fill, border, align) =>
+        '<xf numFmtId="' + fmt + '" fontId="' + fnt + '" fillId="' + fill + '" borderId="' + border + '" xfId="0"' +
+        (fmt ? ' applyNumberFormat="1"' : '') + ' applyFont="1" applyFill="1" applyBorder="1"' +
+        (align ? ' applyAlignment="1"><alignment ' + align + '/></xf>' : '/>');
+      const L = 'horizontal="left" vertical="center"', M = 'horizontal="center" vertical="center"';
+      const IND = 'horizontal="left" vertical="center" indent="1"';
+      const styles = [
+        xf(0, 0, 0, 0, ''),
+        xf(0, 3, 2, 0, IND),
+        xf(0, 1, 2, 1, L), xf(0, 1, 2, 1, M),
+        xf(0, 0, 0, 1, IND), xf(0, 0, 0, 1, M),
+        xf(0, 0, 3, 1, M), xf(10, 0, 3, 1, M),
+        xf(0, 2, 3, 1, L), xf(10, 2, 3, 1, M),
+        xf(0, 4, 2, 1, L), xf(10, 4, 2, 1, M),
+        xf(0, 5, 0, 0, 'horizontal="left" vertical="top" wrapText="1"')
+      ];
+
+      const sm = sheet();
+      const SFIRST = 5, SPC = 10;
+      sm.str(1, 0, 'UP Grade Tracker', TITLE);
+      for (let c = 1; c < 5; c++) sm.blank(1, c, TITLE);
+      sm.rowAttr[1] = ' ht="28" customHeight="1"';
+      sm.str(2, 0, 'Each course is its own tab. To add one: right-click a course tab, choose Move or Copy, tick Create a copy, rename the copy, then type that exact tab name in the next empty row below. The numbers come straight from the tab.', NOTE);
+      for (let c = 1; c < 5; c++) sm.blank(2, c, NOTE);
+      sm.rowAttr[2] = ' ht="40" customHeight="1"';
+      sm.str(4, 0, 'Course (tab name)', HL);
+      ['Total weight', 'Weight graded', 'Current grade', 'Standing'].forEach((h, i) => sm.str(4, i + 1, h, HC));
+      for (let i = 0; i < courses.length + SPC; i++) {
+        const r = SFIRST + i, S = courses[i] ? crunch(courses[i]) : null;
+        if (S) sm.str(r, 0, tabNames[i], INT); else sm.blank(r, 0, INT);
+        const pull = cell => 'INDIRECT("\'"&SUBSTITUTE($A' + r + ',"\'","\'\'")&"\'!' + cell + '")';
+        sm.fml(r, 1, 'IF($A' + r + '="","",IFERROR(' + pull('B3') + ',"tab not found"))', S ? S.W : '', CP);
+        sm.fml(r, 2, 'IF(ISNUMBER($B' + r + '),' + pull('B4') + ',"")', S ? S.Wg : '', CP);
+        sm.fml(r, 3, 'IF(ISNUMBER($B' + r + '),' + pull('B5') + ',"")', S ? S.G : '', CP);
+        sm.fml(r, 4, 'IF(ISNUMBER($B' + r + '),' + pull('B6') + ',"")', S && S.st !== null ? S.st : '', SV);
+      }
+      const summaryXml = HEAD + '<worksheet xmlns="' + NS + '">' + tab +
+        '<sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
+        '<cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols>' +
+        '<sheetData>' + sm.xml() + '</sheetData>' +
+        '<mergeCells count="2"><mergeCell ref="A1:E1"/><mergeCell ref="A2:E2"/></mergeCells></worksheet>';
+
+      const sheetFiles = courses.map((c, i) => ({ name: 'xl/worksheets/sheet' + (i + 2) + '.xml', text: courseSheet(c) }));
+
+      const blob = makeZip([
+        { name: '[Content_Types].xml', text: HEAD +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+          courses.map((c, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
+          '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          '</Types>' },
+        { name: '_rels/.rels', text: HEAD +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+        { name: 'xl/workbook.xml', text: HEAD +
+          '<workbook xmlns="' + NS + '" xmlns:r="' + REL + '"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/>' +
+          tabNames.map((n, i) => '<sheet name="' + esc(n) + '" sheetId="' + (i + 2) + '" r:id="rId' + (i + 2) + '"/>').join('') +
+          '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
+        { name: 'xl/_rels/workbook.xml.rels', text: HEAD +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="' + REL + '/worksheet" Target="worksheets/sheet1.xml"/>' +
+          courses.map((c, i) => '<Relationship Id="rId' + (i + 2) + '" Type="' + REL + '/worksheet" Target="worksheets/sheet' + (i + 2) + '.xml"/>').join('') +
+          '<Relationship Id="rId' + (courses.length + 2) + '" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>' },
+        { name: 'xl/styles.xml', text: HEAD +
+          '<styleSheet xmlns="' + NS + '">' +
+          '<fonts count="6">' + font('', 10) + font('<b/>', 10, C.on) + font('<b/>', 10) + font('<b/>', 14, C.on) +
+          font('<b/>', 12, C.on) + font('<i/>', 9, '595959') + '</fonts>' +
+          '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FF' + C.main + '"/><bgColor indexed="64"/></patternFill></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FF' + C.light + '"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+          '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+          '<border><left style="thin">' + line + '</left><right style="thin">' + line + '</right><top style="thin">' + line + '</top><bottom style="thin">' + line + '</bottom><diagonal/></border></borders>' +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          '<cellXfs count="' + styles.length + '">' + styles.join('') + '</cellXfs>' +
+          '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+        { name: 'xl/worksheets/sheet1.xml', text: summaryXml }
+      ].concat(sheetFiles));
+      saveBlob(blob, 'grade-tracker.xlsx');
+    }
+
+    const isDefaultScale = c => JSON.stringify(c.scale.map(r => [toNum(r.lo), r.r])) === JSON.stringify(defaultScale().map(r => [toNum(r.lo), r.r]));
+
+    function understood() {
+      thisCourse().ack = true;
+      saveStuff();
+      redoMath();
+    }
+
+    async function exportBluebook() {
+      const course = thisCourse(), S = crunch(course);
+      if (Math.abs(S.Wg - 1) > 1e-6) {
+        grab('mt').textContent = 'Complete the course first';
+        grab('mb').textContent = 'Your bluebook unlocks when Weight graded reaches 100%. You are at ' + (S.Wg * 100).toFixed(1) + '%.';
+        grab('mod').hidden = false;
+        return;
+      }
+      const bg = new Image();
+      bg.src = 'bluebook.webp';
+      try { await bg.decode(); } catch (e) { return showMsg('Could not load bluebook.webp.'); }
+      const SANS = 'Inter, Arial, sans-serif', HAND = '"Comic Relief", "Comic Sans MS", cursive';
+      await Promise.all(['300 40px Inter', '40px "Comic Relief"', 'bold 40px "Comic Relief"'].map(f => document.fonts.load(f))).catch(() => {});
+
+      const cv = document.createElement('canvas');
+      cv.width = bg.width;
+      cv.height = bg.height;
+      const g = cv.getContext('2d');
+      g.drawImage(bg, 0, 0);
+      g.scale(bg.width / 1932, bg.width / 1932);
+
+      const text = (s, x, y, size, weight, family, color, align, max) => {
+        do g.font = weight + ' ' + size + 'px ' + family; while (g.measureText(s).width > max && --size > 10);
+        g.fillStyle = color;
+        g.textAlign = align;
+        g.fillText(s, x, y);
+        return g.measureText(s).width;
+      };
+
+      text((course.name || 'Course').toUpperCase(), 966, 318, 84, 300, SANS, '#000', 'center', 1600);
+
+      g.save();
+      g.translate(964, 745);
+      g.rotate(5 * Math.PI / 180);
+      g.textBaseline = 'middle';
+      text(ratingOf(course, S.st) || '–', 0, 20, 480, 'bold', HAND, '#520000', 'center', 1000);
+      g.restore();
+
+      if (S.st !== null) text(+(S.st * 100).toFixed(2) + '%', 966, 1255, 110, 400, HAND, '#520000', 'center', 600);
+
+      course.comps.slice(0, 10).forEach((comp, i) => {
+        const x = i < 5 ? 595 : 1451, y = 1371 + (i % 5) * 108.3, grade = S.rows[i].g;
+        if (grade !== null) text(+(grade * 100).toFixed(1) + '%', x, y, 52, 300, SANS, '#520000', 'center', 560);
+      });
+
+      cv.toBlob(b => { if (b) saveBlob(b, 'bluebook-' + fileSafe(course.name) + '.png'); }, 'image/png');
+    }
+
     function drawTabs() {
       grab('nav').innerHTML =
         allData.courses.map((c, i) =>
@@ -364,26 +736,27 @@
         '<button onclick="delCourse(this)">Delete course</button></p>';
 
       html +=
-        '<h3>Standing</h3>' +
-        '<table border="1" cellpadding="4">' +
-        '<tr><td>Weight graded</td><td id="wg"></td><td class="cm">-- how much of the course is graded so far</td></tr>' +
-        '<tr><td>Current grade</td><td id="cg"></td><td class="cm">-- grade earned overall out of the whole course (100%)</td></tr>' +
-        '<tr><td><b>Standing</b></td><td id="sd"></td><td class="cm">-- your current standing</td></tr>' +
-        '</table>';
+        '<h3>Standing<button class="i" onclick="info(\'standing\')">i</button></h3>' +
+        '<table>' +
+        '<tr><td>Weight graded</td><td id="wg"></td></tr>' +
+        '<tr><td>Current grade</td><td id="cg"></td></tr>' +
+        '<tr><td><b>Standing</b></td><td id="sd"></td></tr>' +
+        '<tr><td><b>Rating</b></td><td id="rt"></td><td class="rtnote"><div id="ack" hidden>The grade transmutation is unchanged, your rating may not be accurate. <button class="link" onclick="understood()">I understand</button></div></td></tr>' +
+        '</table>' +
+        '<p class="sm">Export: <button onclick="exportExcel()">Excel (.xlsx)</button> <button onclick="exportBluebook()">Bluebook (.png)</button></p>';
 
       html +=
-        '<h3>Course guide</h3>' +
-        '<div>' +
-        course.images.map((src, i) =>
-          '<div class="im">' +
-          '<img src="' + src + '" alt="Course guide" onclick="this.parentNode.classList.toggle(\'small\')">' +
-          '<button onclick="removeImage(' + i + ')">Remove image</button>' +
-          '</div>'
+        '<h3>Grade transmutation</h3>' +
+        '<p class="sm">Placeholder scale, edit it to match your course guide. Type the lowest percent for each rating and the upper end fills itself.</p>' +
+        '<table class="sc"><tr><th>Percent</th><th>Rating</th><th></th></tr>' +
+        course.scale.map((row, i) =>
+          '<tr><td><input data-w="s" data-r="' + i + '" data-c="0" type="number" step="any" value="' + safe(row.lo) + '" oninput="setScale(' + i + ',\'lo\',this.value)"> – <span id="sh' + i + '"></span></td>' +
+          '<td><input data-w="s" data-r="' + i + '" data-c="1" type="text" value="' + safe(row.r) + '" oninput="setScale(' + i + ',\'r\',this.value)"></td>' +
+          '<td><button tabindex="-1" onclick="delScale(' + i + ')">x</button></td></tr>'
         ).join('') +
-        '</div>' +
-        '<p>Paste an image (Ctrl+V) or choose files: <input type="file" accept="image/*" multiple onchange="handleImages(this.files)"></p>';
+        '</table><p><button onclick="addScale()">+ add row</button></p>';
 
-      html += '<h3>Components</h3><p>Total weight: <b id="tw"></b></p>';
+      html += '<h3>Components<button class="i" onclick="info(\'comps\')">i</button></h3><p>Total weight: <b id="tw"></b></p>';
 
       course.comps.forEach((comp, j) => {
         html +=
@@ -419,16 +792,17 @@
       html += '<p class="row"><button onclick="addComp()">+ add component</button><span><button onclick="undo()">Undo</button> <button onclick="redo()">Redo</button></span></p>';
 
       html +=
-        '<h3>Score needed for a target</h3>' +
+        '<h3>Score needed for a target<button class="i" onclick="info(\'target\')">i</button></h3>' +
         '<div class="f">' +
         '<label>Component <select onchange="changeTargetComp(this,\'c\',\'t\')">' + optionList(course, tool.c) + '</select></label>' +
         '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.t) + '" oninput="setTool(\'t\',this.value)"></label>' +
-        '<label>Target standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)"><span>%<span id="tgtNote" class="lower"></span></span></label>' +
+        '<div class="pair"><label>Target standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)"><span>%</span></label>' +
+        '<label>or Rating <select id="tr" onchange="pickRating(this.value)"></select></label><span id="tgtNote" class="lower"></span></div>' +
         '</div>' +
         '<p id="need"></p>';
 
       html +=
-        '<h3>Score to keep your standing</h3>' +
+        '<h3>Score to keep your standing<button class="i" onclick="info(\'keep\')">i</button></h3>' +
         '<div class="f">' +
         '<label>Component <select onchange="changeTargetComp(this,\'mc\',\'mt\')">' + optionList(course, tool.mc) + '</select></label>' +
         '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.mt) + '" oninput="setTool(\'mt\',this.value)"></label>' +
@@ -438,6 +812,100 @@
 
       grab('app').innerHTML = html;
       redoMath();
+    }
+
+    function info(k) {
+      const c = thisCourse(), S = crunch(c), t = c.tool;
+      const n = v => +(+v).toFixed(4);
+      const nm = i => safe(c.comps[i].name || '(unnamed)');
+      const part = (name, about, formula, work) =>
+        (name ? '<span class="nm">' + name + '</span>' : '') +
+        '<span class="ex">' + about + '</span>' +
+        '<span class="fm">' + formula + '</span>' +
+        (work ? '<span class="fm yn">' + work + '</span>' : '');
+      const counted = comp => comp.works.filter(w => {
+        const sc = toNum(w.s), tot = toNum(w.t);
+        return !isNaN(sc) && !isNaN(tot) && tot > 0;
+      });
+      const graded = S.rows.map((r, i) => i).filter(i => S.rows[i].g !== null);
+      let title = '', html = '';
+
+      const eq = v => (Math.abs(n(v) - v) > 1e-9 ? '≈ ' : '= ') + n(v) + ' (' + +(v * 100).toFixed(2) + '%)';
+      const decimals = '<span class="ex">Percentages are written as decimals (60% = 0.6).</span>';
+
+      if (k === 'standing') {
+        title = 'Current standing';
+        const has = graded.length > 0 && S.st !== null;
+        html =
+          part('Weight graded',
+            'Weight graded is the total weight of the components that already have scores.',
+            'Weight graded = Σ(Weight)',
+            has ? '= ' + graded.map(i => n(S.rows[i].w)).join(' + ') + ' ' + eq(S.Wg) : '') +
+          part('Current grade',
+            'Current grade multiplies each graded component\'s grade by its weight, then adds up the products.',
+            'Current grade = Σ(Weight × Grade)',
+            has ? '= ' + graded.map(i => '(' + n(S.rows[i].w) + ' × ' + n(S.rows[i].g) + ')').join(' + ') + ' ' + eq(S.G) : '') +
+          part('Standing',
+            'Standing divides your current grade by the weight graded, so it only counts what has been scored so far.',
+            'Standing = Current grade ÷ Weight graded',
+            has ? '= ' + n(S.G) + ' ÷ ' + n(S.Wg) + ' ' + eq(S.st) : '') +
+          decimals;
+
+      } else if (k === 'comps') {
+        title = 'Components';
+        const lines = c.comps.map((p, i) => {
+          const ws = counted(p);
+          if (!ws.length) return nm(i) + ': not graded yet';
+          return nm(i) + ' = (' + ws.map(w => n(w.s)).join(' + ') + ') ÷ (' + ws.map(w => n(w.t)).join(' + ') + ') ' + eq(S.rows[i].g);
+        });
+        html =
+          part('Component grade',
+            'A component\'s grade is the total score you earned divided by the total points available in it.',
+            'Grade = Σ(Score) ÷ Σ(Total)',
+            lines.join('<br>')) +
+          part('Total weight',
+            'The weights of all your components should add up to 100%.',
+            'Total weight = Σ(Weight)',
+            c.comps.length ? '= ' + S.rows.map(r => n(r.w)).join(' + ') + ' ' + eq(S.W) : '') +
+          decimals;
+        
+      } else if (k === 'target') {
+        title = 'Score needed for a target';
+        const i = Math.min(t.c, c.comps.length - 1), r = S.rows[i], T = toNum(t.target), nx = toNum(t.t);
+        let work = '';
+        if (r && r.w > 0 && nx > 0 && !isNaN(T)) {
+          let ow = 0, oe = 0;
+          graded.filter(j => j !== i).forEach(j => { ow += S.rows[j].w; oe += S.rows[j].w * S.rows[j].g; });
+          const need = ((T / 100 * (ow + r.w) - oe) / r.w) * (r.t + nx) - r.s;
+          work = '= [(' + n(T / 100) + ' × (' + n(ow) + ' + ' + n(r.w) + ') − ' + n(oe) + ') ÷ ' + n(r.w) + '] × (' +
+            n(r.t) + ' + ' + n(nx) + ') − ' + n(r.s) + ' = ' + roundUp(need);
+        }
+        html =
+          part('',
+            'This finds the lowest score on your next work that lifts your standing to the target. Only components that already have scores count as the other components.',
+            'Score = [(T × (Wo + Wc) − Eo) ÷ Wc] × (Tc + N) − Sc',
+            work) +
+          '<span class="ex">T = target standing<br>Wo = weight graded in the other components<br>Eo = what those components earned, Σ(Weight × Grade)<br>Wc = weight of this component<br>Tc = total already entered in it<br>Sc = score already entered in it<br>N = total of the next work<br><br>Percentages are written as decimals (60% = 0.6).</span>';
+
+      } else if (k === 'keep') {
+        title = 'Score to keep your standing';
+        const i = Math.min(t.mc, c.comps.length - 1), r = S.rows[i], nx = toNum(t.mt);
+        let work = '';
+        if (r && S.st !== null && nx > 0) {
+          const g = r.g !== null ? r.g : S.st;
+          work = '= ' + n(g) + ' × ' + n(nx) + ' = ' + roundUp(g * nx);
+        }
+        html =
+          part('',
+            'To hold your standing, score the same percentage you have now: your grade in this component if it has scores, otherwise your overall standing.',
+            'Score to keep = Grade × N',
+            work) +
+          '<span class="ex">Grade = this component\'s grade (or your standing if it has no scores yet)<br>N = total of the next work<br><br>Percentages are written as decimals (60% = 0.6).</span>';
+      }
+
+      grab('mt').textContent = title;
+      grab('mb').innerHTML = html || 'Nothing to calculate yet.';
+      grab('mod').hidden = false;
     }
 
     function renameComp(j) {
@@ -486,11 +954,16 @@
       grab('wg').textContent = (S.Wg * 100).toFixed(1) + '%';
       grab('cg').textContent = asPercent(S.G);
       grab('sd').innerHTML = '<b>' + asPercent(S.st) + '</b>';
+      grab('rt').innerHTML = '<b>' + safe(ratingOf(course, S.st) || '–') + '</b>';
+      grab('ack').hidden = !!course.ack || S.st === null || !isDefaultScale(course);
+      course.scale.forEach((r, i) => { grab('sh' + i).textContent = scaleHi(course.scale, i); });
+      const tg = toNum(tool.target);
+      grab('tr').innerHTML = '<option value="">–</option>' + course.scale.map((r, i) =>
+        '<option value="' + i + '"' + (i === rowIdx(course, tg / 100) ? ' selected' : '') + '>' + safe(r.r || '?') + '</option>').join('');
 
       const compCount = course.comps.length;
       const targetIdx = Math.min(tool.c, compCount - 1);
       const keepIdx = Math.min(tool.mc, compCount - 1);
-      const roundUp = v => Math.ceil(v * 100 - 1e-9) / 100;
 
       const wantedStanding = toNum(tool.target) / 100;
       const isLower = S.st !== null && !isNaN(wantedStanding) && wantedStanding < S.st - 1e-9;
@@ -523,7 +996,7 @@
           } else if (needed > nextTotal + 1e-9) {
             needText = 'Not reachable. Full marks (' + nextTotal + ' / ' + nextTotal + ') gives only ' + asPercent(bestCase) + '.';
           } else {
-            needText = 'To reach a standing of <b' + (isLower ? ' class="lower"' : '') + '>' + asPercent(wantedStanding) + '</b>, score at least <b>' + roundUp(needed) + ' / ' + nextTotal + '</b> (' + (needed / nextTotal * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[targetIdx].name || 'component') + '</b>.';
+            needText = 'To reach a standing of <b' + (isLower ? ' class="lower"' : '') + '>' + asPercent(wantedStanding) + '</b>' + (ratingOf(course, wantedStanding) ? ' (' + safe(ratingOf(course, wantedStanding)) + ')' : '') + ', score at least <b>' + roundUp(needed) + ' / ' + nextTotal + '</b> (' + (needed / nextTotal * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[targetIdx].name || 'component') + '</b>.';
           }
         }
       }
@@ -540,7 +1013,7 @@
           keepText = 'Enter the total items.';
         } else {
           const baseline = row.g !== null ? row.g : S.st;
-          keepText = 'To keep your standing of <b>' + asPercent(S.st) + '</b>, score at least <b>' + roundUp(baseline * nextTotal) + ' / ' + nextTotal + '</b> (' + (baseline * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[keepIdx].name || 'component') + '</b>.';
+          keepText = 'To keep your standing of <b>' + asPercent(S.st) + '</b>' + (ratingOf(course, S.st) ? ' (' + safe(ratingOf(course, S.st)) + ')' : '') + ', score at least <b>' + roundUp(baseline * nextTotal) + ' / ' + nextTotal + '</b> (' + (baseline * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[keepIdx].name || 'component') + '</b>.';
         }
       }
       grab('keep').innerHTML = keepText;
@@ -555,7 +1028,7 @@
 
     function refreshDropdowns() {
       const course = thisCourse(), tool = course.tool;
-      const dropdowns = grab('app').querySelectorAll('select');
+      const dropdowns = grab('app').querySelectorAll('select:not(#tr)');
       if (dropdowns[0]) dropdowns[0].innerHTML = optionList(course, tool.c);
       if (dropdowns[1]) dropdowns[1].innerHTML = optionList(course, tool.mc);
     }
@@ -589,6 +1062,35 @@
       thisCourse().tool[field] = value;
       saveStuff();
       redoMath();
+    }
+
+    function setScale(i, field, value) {
+      thisCourse().scale[i][field] = value;
+      saveStuff();
+      redoMath();
+    }
+
+    function addScale() {
+      const sc = thisCourse().scale;
+      sc.push({ lo: '', r: '' });
+      saveStuff();
+      drawEverything();
+      const box = grab('app').querySelector('[data-w="s"][data-r="' + (sc.length - 1) + '"][data-c="0"]');
+      if (box) box.focus();
+    }
+
+    function delScale(i) {
+      thisCourse().scale.splice(i, 1);
+      saveStuff();
+      drawEverything();
+    }
+
+    function pickRating(v) {
+      const row = thisCourse().scale[v];
+      if (!row) return;
+      thisCourse().tool.target = row.lo;
+      saveStuff();
+      drawEverything();
     }
 
     function addComp() {
@@ -658,51 +1160,6 @@
       drawEverything();
     }
 
-    function removeImage(i) {
-      thisCourse().images.splice(i, 1);
-      saveStuff();
-      drawEverything();
-    }
-
-    function handleImages(files) {
-      [...files]
-        .filter(f => f.type.indexOf('image/') === 0)
-        .forEach(f => {
-          const reader = new FileReader();
-
-          reader.onload = () => {
-            const pic = new Image();
-
-            pic.onload = () => {
-              const scale = Math.min(1, 1400 / pic.width);
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.round(pic.width * scale);
-              canvas.height = Math.round(pic.height * scale);
-              canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height);
-
-              const course = thisCourse();
-              course.images.push(canvas.toDataURL('image/jpeg', 0.8));
-              if (!saveStuff()) course.images.pop();
-              drawEverything();
-            };
-
-            pic.src = reader.result;
-          };
-
-          reader.readAsDataURL(f);
-        });
-    }
-
-    document.addEventListener('paste', e => {
-      const pasted = [...((e.clipboardData && e.clipboardData.items) || [])]
-        .filter(i => i.type.indexOf('image/') === 0);
-
-      if (pasted.length) {
-        e.preventDefault();
-        handleImages(pasted.map(i => i.getAsFile()));
-      }
-    });
-
     let activeComp = null;
     ['mouseover', 'pointerdown', 'focusin'].forEach(evName => {
       grab('app').addEventListener(evName, e => {
@@ -714,12 +1171,36 @@
     document.addEventListener('keydown', e => {
       const spot = e.target;
 
+      if (e.key === 'Escape' && !grab('mod').hidden) {
+        e.preventDefault();
+        grab('mod').hidden = true;
+        return;
+      }
+
       if (spot.tagName === 'INPUT' && spot.type !== 'file') {
         if (e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
-          spot.blur();
+          const next = (e.key === 'Enter' && spot.dataset.r !== undefined)
+            ? grab('app').querySelector(
+                '[data-w="' + spot.dataset.w + '"][data-r="' + (+spot.dataset.r + (e.shiftKey ? -1 : 1)) + '"][data-c="' + spot.dataset.c + '"]')
+            : null;
+          if (next) { next.focus(); next.select(); }
+          else spot.blur();
           return;
         }
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        const wantsUndo = k === 'z' && !e.shiftKey;
+        const wantsRedo = k === 'y' || (k === 'z' && e.shiftKey);
+        if (!wantsUndo && !wantsRedo) return;
+        const el = document.activeElement;
+        const inBox = el && el.tagName === 'INPUT' && el.type !== 'file';
+        if (inBox && (wantsRedo || el.value !== valueAtFocus)) return;
+        e.preventDefault();
+        wantsRedo ? redo() : undo();
+        return;
       }
 
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
@@ -738,16 +1219,15 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
-    });
-}
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
 
     const fit = () => { document.body.style.zoom = Math.min(1, document.documentElement.clientWidth / 520); };
     addEventListener('resize', fit);
     fit();
 
     drawEverything();
-    
   </script>
 </body>
 
