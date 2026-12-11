@@ -747,7 +747,7 @@
 
       html +=
         '<h3>Grade transmutation</h3>' +
-        '<p class="sm">Placeholder scale, edit it to match your course guide. Type the lowest percent for each rating and the upper end fills itself.</p>' +
+        '<p class="sm">Type the lowest percent for each rating and the upper end fills itself. Add decimals for courses with strict estimation. </p>' +
         '<table class="sc"><tr><th>Percent</th><th>Rating</th><th></th></tr>' +
         course.scale.map((row, i) =>
           '<tr><td><input data-w="s" data-r="' + i + '" data-c="0" type="number" step="any" value="' + safe(row.lo) + '" oninput="setScale(' + i + ',\'lo\',this.value)"> – <span id="sh' + i + '"></span></td>' +
