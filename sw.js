@@ -1,8 +1,9 @@
-const CACHE = 'grade-tracker-v2';
+const CACHE = 'grade-tracker-v3';
 const FILES = [
   './',
   'index.html',
   'style.css',
+  'bluebook.webp',
   'manifest.json',
   'favicon/favicon-180.png',
   'favicon/favicon-192.png',
@@ -27,8 +28,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        if (res.ok || res.type === 'opaque') {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copy));
+        }
         return res;
       })
       .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
