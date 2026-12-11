@@ -658,7 +658,7 @@
       const course = thisCourse(), S = crunch(course);
       if (Math.abs(S.Wg - 1) > 1e-6) {
         grab('mt').textContent = 'Complete the course first';
-        grab('mb').textContent = 'Your bluebook unlocks when Weight graded reaches 100%. You are at ' + (S.Wg * 100).toFixed(1) + '%.';
+        grab('mb').textContent = 'Your bluebook unlocks when you finish the course (Weight graded = 100%). You are at ' + (S.Wg * 100).toFixed(1) + '%. Keep studying!';
         grab('mod').hidden = false;
         return;
       }
