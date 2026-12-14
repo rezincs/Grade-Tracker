@@ -1583,17 +1583,34 @@
       holdTimer = setTimeout(() => { held = true; colorMenu(+card.dataset.ci); }, 400);
     });
 
-    let pressEl = null;
-    const unpress = () => { if (pressEl) pressEl.classList.remove('press'); pressEl = null; };
-
+    let pressEl = null, pressTimer = null, pressReady = false, pressX = 0, pressY = 0;
+    const PRESS_DELAY = 60;
+    
+    const unpress = () => {
+      clearTimeout(pressTimer);
+      if (pressEl) pressEl.classList.remove('press');
+      pressEl = null;
+      pressReady = false;
+    };
+    
     document.addEventListener('pointerdown', e => {
       unpress();
       pressEl = e.button === 0 && e.target.closest ? e.target.closest('button, .card') : null;
-      if (pressEl) pressEl.classList.add('press');
+      if (!pressEl) return;
+      const el = pressEl;
+      pressX = e.clientX;
+      pressY = e.clientY;
+      pressTimer = setTimeout(() => {
+        if (pressEl === el) { pressReady = true; el.classList.add('press'); }
+      }, PRESS_DELAY);
     });
-
+    
     function trackPress(x, y) {
       if (!pressEl) return;
+      if (!pressReady) {
+        if (Math.hypot(x - pressX, y - pressY) > 8) unpress();
+        return;
+      }
       const under = document.elementFromPoint(x, y);
       pressEl.classList.toggle('press', !!under && pressEl.contains(under));
     }
