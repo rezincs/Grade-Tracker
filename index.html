@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <title>UP Grade Tracker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Inter:wght@300&display=swap">    
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Inter:wght@300&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" sizes="180x180" href="favicon/favicon-180.png">
   <link rel="apple-touch-icon" href="favicon/favicon-180.png">
@@ -14,70 +14,89 @@
   <script>
     var FALLBACK_COLOR = '#00563F';
 
+    function inkOf(hex) {
+      return hex === '#ffc629' ? '#000' : hex;
+    }
+
     function paintTheme(hex) {
       const rootStyle = document.documentElement.style;
       if (hex.toLowerCase() === FALLBACK_COLOR.toLowerCase()) {
-        ['--main', '--light', '--bg', '--on'].forEach(v => rootStyle.removeProperty(v));
+        ['--main', '--ink', '--light', '--bg', '--on'].forEach(v => rootStyle.removeProperty(v));
         return;
       }
       const n = parseInt(hex.slice(1), 16);
       const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
       const fade = k => '#' + [r, g, b].map(v => Math.round(v * k + 255 * (1 - k)).toString(16).padStart(2, '0')).join('');
       rootStyle.setProperty('--main', hex);
+      rootStyle.setProperty('--ink', inkOf(hex));
       rootStyle.setProperty('--light', fade(0.1));
       rootStyle.setProperty('--bg', fade(0.2));
       rootStyle.setProperty('--on', (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#000' : '#fff');
     }
 
+    function fixColor(hex) {
+      return ['#f4c20d', '#946b00'].includes(String(hex).toLowerCase()) ? '#ffc629' : hex;
+    }
+
     var myColor = FALLBACK_COLOR;
     try {
       const stored = localStorage.getItem('gradeTrackerTheme');
-      if (/^#[0-9a-f]{6}$/i.test(stored)) myColor = stored;
+      if (/^#[0-9a-f]{6}$/i.test(stored)) myColor = fixColor(stored);
     } catch (e) {}
     paintTheme(myColor);
   </script>
 </head>
 
 <body>
+  <main>
   <h1>
-    <span>UP Grade Tracker</span>
-    <span class="wbs" aria-hidden="true"><span class="wb min"></span><span class="wb max"></span><span class="wb close"></span></span>
+    <span class="ttl" onclick="goHome()"><img class="logo" src="favicon/favicon-180.png" alt="UP"> Grade Tracker</span>
+    <button class="i" onclick="showInfo()">i</button>
   </h1>
 
   <p id="note" class="sm" hidden></p>
 
-  <details id="how" class="sm" open>
-  <summary><b>How to use:</b></summary>
-  1. Edit the "grade transmutation" table to match your course guide (it starts as a placeholder). Type the lowest percent of each rating and the upper end fills itself. The tracker works in percentages, and the table turns your standing into a rating.<br>
-  2. Add "components" based on your course guide, along with their respective weight percentage (e.g. Lecture Exams - 60%, Written Works - 15%, Final Exams - 25%), ensure that it equates to 100%. The tracker is fully customizable, so it works for any course. Refer to your activities on google classroom or personal portfolio.<br>
-  3. Add "work" for each task and activity. Name each one however you like, since the scores matter most. Make sure you enter the correct score and total for each activity.<br>
-  4. To predict your scores, the tracker integrates activities you haven't taken yet on missing components (e.g. Final Exams), which reflects on "Weight Graded" and your "Standing".<br>
-  5. Use "Score needed for a target" or "Score to keep your standing" to set a percentage goal or keep them.<br>
-  6. Shortcuts: <b>Alt+W</b> adds a work, <b>Alt+C</b> adds a component.<br>
-  </details>
+  <template id="how">
+    This website is a simple alternative to recording your grades in an excel sheet. If you also hate excel, this is for u!!!!!! >:)<br><br>
+    <b>How to use:</b><br>
+    1. Start by adding your school year, and add courses you're taking. Feel free to change the theme and color however you like. (math is yellow!!)<br>
+    2. Edit the <b>Grade transmutation</b> to match your course guide. You may upload an image of your courseguide to quickly transform into a table. Else, manually type the lowest percent and its respective rating.<br>
+    3. Add <b>Components</b> based on your course guide, along with their respective weight percentage (e.g. Lecture Exams - 60%, Written Works - 15%, Final Exams - 25%), ensure that it equates to 100%. The tracker is fully customizable, so it works for any course. Refer to your activities on google classroom or personal portfolio.<br>
+    4. Add <b>Work</b> for each task or activity. Name each one however you like, since the scores matter most. Make sure you enter the correct score and total for each activity.<br>
+    5. The tracker integrates activities you haven't taken yet on missing components (e.g. Final Exams), which reflects on "Weight Graded" and your "Standing".<br>
+    6. Use the <b>Score compass</b> to set a goal standing, or see how to keep your current standing. Then slide a score to see how it moves your standing.<br>
+    7. Shortcuts: <kbd>Alt + W</kbd> adds a work or row, <kbd>Alt + C</kbd> adds a component.<br><br>
+    <b>Socials:</b><br>
+    <a href="#" target="_blank" rel="noopener">Facebook</a>
+    <a href="#" target="_blank" rel="noopener">Instagram</a>
+    <a href="#" target="_blank" rel="noopener">GitHub</a>
+  </template>
 
-  <p class="sm">
-  This website is a simple alternative to recording your grades in an excel sheet. If you also hate excel, this is for u!!!!!! >:)<br><br>
-
-  <b>Your data:</b> Everything you enter is saved only in this browser on this device and is visible only to you. It will not appear in other browsers or on other devices. Use Export and Import to back up or move your data.
-  </p>
-
-  <p class="sm">
-    <button onclick="backupData()">Export</button>
-    <button onclick="grab('imp').click()">Import</button>
-    <button onclick="wipeAll(this)">Clear Data</button><br><br>
-    <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
-    <span id="ok"></span>
-  </p>
-
-  <p class="sm">
+  <p class="sm home">
     Theme: <select id="theme" onchange="pickTheme(this.value)"></select>
   </p>
 
   <p id="nav"></p>
   <div id="app"></div>
-  <p id="msg" class="bad"></p>
 
+  <div id="tools" class="home">
+    <p class="sm">
+      <b>Your data:</b> Everything you enter is saved locally in this browser on this device and is visible only to you. It will not appear in other browsers or on other devices. Use Export and Import to back up or move your data. You may also export the excel if you prefer working on a spreadsheet.<br>
+      Remember to back up your data! Clearing your browser cache will clear the user's data. You may use the clear data button if you are using shared devices, provided that you save your data.
+    </p>
+    <p class="sm">
+      <button onclick="backupData()">Export</button>
+      <button onclick="grab('imp').click()">Import</button>
+      <button onclick="exportExcel()">Export Excel (.xlsx)</button>
+      <button onclick="wipeAll(this)">Clear Data</button><br><br>
+      <input type="file" id="imp" accept=".json,application/json" onchange="restoreData(this.files[0])" hidden>
+      <span id="ok"></span>
+    </p>
+  </div>
+  <p id="msg" class="bad"></p>
+  </main>
+
+  <footer>&copy; 2026 Christian Jess Enopre. All rights reserved.</footer>
   <div id="mod" hidden onclick="this.hidden=true">
     <div class="win" role="dialog" aria-modal="true" aria-labelledby="mt">
       <h3><span id="mt"></span><span class="wbs"><span class="wb close"></span></span></h3>
@@ -85,17 +104,20 @@
     </div>
   </div>
 
+  <script src="scan.js"></script>
   <script>
-    const ANNOUNCEMENT = 'made so many changes!!!! -Rez';
+    const ANNOUNCEMENT = '𖥻 ׁ ׅ  app is finalized ! ﹒ ◡◡ ⚞`⎚⩊⎚´⚟ -Rez';
 
     const STORAGE_KEY = 'gradeTracker1';
-    const TOOL_DEFAULTS = { c: 0, t: 100, target: 85, mc: 0, mt: 100 };
+    const TOOL_DEFAULTS = { c: 0, t: 100, target: 85, w: -1 };
 
     const PEN = '<svg width="12" height="12" viewBox="185 175 430 450" fill="none" stroke="#000" stroke-width="40"><path d="M392 240H217V592H567V381"/><path d="M501 215L575 290L402 461L315 475L327 388Z"/></svg>';
 
     const RATINGS = ['1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '4.00', '5.00'];
     const LOWS = [96, 92, 88, 84, 80, 76, 72, 68, 64, 60, 0];
-    const defaultScale = () => RATINGS.map((r, i) => ({ lo: String(LOWS[i]), r }));
+    const defaultScale = () => allData && allData.scale
+      ? allData.scale.map(r => ({ lo: r.lo, r: r.r }))
+      : RATINGS.map((r, i) => ({ lo: String(LOWS[i]), r }));
 
     function makeCourse(courseName, startingComps) {
       return {
@@ -104,6 +126,29 @@
         comps: (startingComps || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
         tool: Object.assign({}, TOOL_DEFAULTS)
       };
+    }
+
+    const SYSTEMS = { 2: 'Semester', 3: 'Trimester', 4: 'Quarter' };
+    const ORD = ['1st', '2nd', '3rd', '4th'];
+    let idSeed = 0, screen = 'home', curTerm = null;
+    const newId = () => 't' + Date.now().toString(36) + (idSeed++);
+    const allTerms = () => allData.years.flatMap(y => y.terms);
+    const termName = id => (allTerms().find(t => t.id === id) || {}).name || '';
+    const okColor = v => /^#[0-9a-f]{6}$/i.test(v);
+
+    function newYear(name, n) {
+      return { name, terms: Array.from({ length: n }, (_, i) => ({ id: newId(), name: ORD[i] + ' ' + SYSTEMS[n] })) };
+    }
+
+    function fixTerms(d) {
+      d.years = (Array.isArray(d.years) ? d.years : []).filter(y => y && Array.isArray(y.terms)).map(y => ({
+        name: String(y.name == null ? '' : y.name),
+        terms: y.terms.filter(t => t && typeof t.id === 'string' && /^\w+$/.test(t.id))
+          .map(t => ({ id: t.id, name: String(t.name == null ? '' : t.name).replace('Quadmester', 'Quarter') }))
+      })).filter(y => y.terms.length);
+      if (!d.years.length) d.years.push(newYear('School year', 2));
+      const ids = d.years.flatMap(y => y.terms.map(t => t.id));
+      d.courses.forEach(c => { if (!ids.includes(c.term)) c.term = ids[0]; });
     }
 
     let allData = null;
@@ -122,10 +167,14 @@
           ])
         ]
       };
-      Object.assign(allData.courses[0].tool, { c: 2, target: 85, mc: 2 });
+      Object.assign(allData.courses[0].tool, { c: 2, target: 85 });
     }
 
-    allData.courses.forEach(c => { if (!Array.isArray(c.scale)) c.scale = defaultScale(); });
+    allData.courses.forEach(c => {
+      if (!Array.isArray(c.scale)) c.scale = defaultScale();
+      if (c.color) c.color = fixColor(c.color);
+    });
+    fixTerms(allData);
 
     const grab = id => document.getElementById(id);
     const safe = s => String(s == null ? '' : s)
@@ -146,14 +195,14 @@
       const d = s.indexOf('.') < 0 ? 0 : s.length - s.indexOf('.') - 1;
       return (v - Math.pow(10, -d)).toFixed(d);
     }
-    
+
     const rowIdx = (c, st) => {
       if (st == null) return -1;
       const d = Math.max(0, ...c.scale.map(r => { const s = String(r.lo), k = s.indexOf('.'); return k < 0 ? 0 : s.length - k - 1; }));
       const p = Math.round(st * 100 * 10 ** d + 1e-6) / 10 ** d;
       return c.scale.findIndex(r => !isNaN(toNum(r.lo)) && p >= toNum(r.lo));
     };
-    
+
     const ratingOf = (c, st) => { const i = rowIdx(c, st); return i < 0 ? null : (c.scale[i].r || null); };
 
     function showMsg(text) {
@@ -212,28 +261,18 @@
 
     H(thisCourse());
 
-    if (ANNOUNCEMENT) {
-      grab('note').textContent = ANNOUNCEMENT;
-      grab('note').hidden = false;
-    }
-
-    try {
-      if (localStorage.getItem('gradeTrackerSeen')) {
-        grab('how').open = false;
-      } else {
-        localStorage.setItem('gradeTrackerSeen', '1');
-      }
-    } catch (e) {}
+    grab('note').textContent = ANNOUNCEMENT;
 
     const THEMES = [
-      ['Green', '#00563F'],
       ['Maroon', '#7b1113'],
-      ['Black', '#000000'],
-      ['Pink', '#d6336c'],
+      ['Orange', '#d9480f'],
+      ['Yellow', '#ffc629'],
+      ['Green', '#00563F'],
+      ['Teal', '#0b7285'],
       ['Blue', '#1c64c8'],
       ['Purple', '#6f42c1'],
-      ['Orange', '#d9480f'],
-      ['Teal', '#0b7285']
+      ['Pink', '#d6336c'],
+      ['Black', '#000000']
     ];
 
     grab('theme').innerHTML = THEMES.map(t =>
@@ -241,6 +280,7 @@
     ).join('');
 
     function pickTheme(hex) {
+      myColor = hex;
       paintTheme(hex);
       try { localStorage.setItem('gradeTrackerTheme', hex); } catch (e) {}
     }
@@ -286,11 +326,14 @@
           const asText = v => typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : '');
           const asValue = v => (typeof v === 'string' || typeof v === 'number') ? v : '';
 
+          const cleanScale = rows => rows.filter(k => k && typeof k === 'object').map(k => ({ lo: asValue(k.lo), r: asText(k.r) }));
+          if (Array.isArray(incoming.scale)) incoming.scale = cleanScale(incoming.scale);
+          else delete incoming.scale;
+
           incoming.courses.forEach(c => {
             c.name = String(c.name == null ? '' : c.name);
-            c.scale = Array.isArray(c.scale)
-              ? c.scale.filter(k => k && typeof k === 'object').map(k => ({ lo: asValue(k.lo), r: asText(k.r) }))
-              : defaultScale();
+            c.color = okColor(c.color) ? fixColor(c.color) : '';
+            c.scale = Array.isArray(c.scale) ? cleanScale(c.scale) : defaultScale();
             c.tool = Object.assign({}, TOOL_DEFAULTS, c.tool);
             c.comps = c.comps.filter(p => p && typeof p === 'object');
             c.comps.forEach(p => {
@@ -306,7 +349,9 @@
           });
 
           incoming.cur = Math.min(Math.max(+incoming.cur || 0, 0), incoming.courses.length - 1);
+          fixTerms(incoming);
           allData = incoming;
+          screen = 'home';
           if (saveStuff()) grab('ok').textContent = 'Imported.';
           drawEverything();
         } catch (e) {
@@ -427,6 +472,10 @@
 
     function exportExcel() {
       const courses = allData.courses, C = themeColors();
+      const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+      const tab = '<sheetPr><tabColor rgb="FF' + C.main + '"/></sheetPr>';
       const esc = s => String(s == null ? '' : s)
         .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -456,11 +505,11 @@
 
       const used = ['summary'];
       const tabNames = courses.map((c, i) => {
-        let base = (String(c.name || '').replace(/[\\/?*\[\]:]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Course ' + (i + 1)).slice(0, 31);
+        const base = (String(c.name || '').replace(/[\\/?*\[\]:]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Course ' + (i + 1)).slice(0, 31);
         let name = base, k = 2;
         while (used.indexOf(name.toLowerCase()) >= 0) {
-          const tag = ' (' + k++ + ')';
-          name = base.slice(0, 31 - tag.length) + tag;
+          const suffix = ' (' + k++ + ')';
+          name = base.slice(0, 31 - suffix.length) + suffix;
         }
         used.push(name.toLowerCase());
         return name;
@@ -468,7 +517,7 @@
 
       const FIRST = 9, SPARE = 20;
 
-      const courseSheet = (course) => {
+      const courseSheet = course => {
         const S = crunch(course);
         const sh = sheet();
         const names = course.comps.map((p, j) => p.name || 'Component ' + (j + 1));
@@ -555,11 +604,6 @@
           '</worksheet>';
       };
 
-      const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-      const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-      const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-      const tab = '<sheetPr><tabColor rgb="FF' + C.main + '"/></sheetPr>';
-
       const line = '<color rgb="FF' + C.main + '"/>';
       const font = (extra, sz, color) =>
         '<font>' + extra + '<sz val="' + sz + '"/>' + (color ? '<color rgb="FF' + color + '"/>' : '') + '<name val="Arial"/><family val="2"/></font>';
@@ -606,6 +650,7 @@
         '<mergeCells count="2"><mergeCell ref="A1:E1"/><mergeCell ref="A2:E2"/></mergeCells></worksheet>';
 
       const sheetFiles = courses.map((c, i) => ({ name: 'xl/worksheets/sheet' + (i + 2) + '.xml', text: courseSheet(c) }));
+      const sheetType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
 
       const blob = makeZip([
         { name: '[Content_Types].xml', text: HEAD +
@@ -613,8 +658,8 @@
           '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
           '<Default Extension="xml" ContentType="application/xml"/>' +
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
-          courses.map((c, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + sheetType + '"/>' +
+          courses.map((c, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="' + sheetType + '"/>').join('') +
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
           '</Types>' },
         { name: '_rels/.rels', text: HEAD +
@@ -658,10 +703,11 @@
       const course = thisCourse(), S = crunch(course);
       if (Math.abs(S.Wg - 1) > 1e-6) {
         grab('mt').textContent = 'Complete the course first';
-        grab('mb').textContent = 'Your bluebook unlocks when you finish the course (Weight graded = 100%). You are at ' + (S.Wg * 100).toFixed(1) + '%. Keep studying!';
+        grab('mb').textContent = 'Your bluebook unlocks when Weight graded reaches 100%. You are at ' + (S.Wg * 100).toFixed(1) + '%.';
         grab('mod').hidden = false;
         return;
       }
+
       const bg = new Image();
       bg.src = 'bluebook.webp';
       try { await bg.decode(); } catch (e) { return showMsg('Could not load bluebook.webp.'); }
@@ -669,47 +715,64 @@
       await Promise.all(['300 40px Inter', '40px "Comic Relief"', 'bold 40px "Comic Relief"'].map(f => document.fonts.load(f))).catch(() => {});
 
       const cv = document.createElement('canvas');
-      cv.width = bg.width;
-      cv.height = bg.height;
+      cv.width = cv.height = 1800;
       const g = cv.getContext('2d');
-      g.drawImage(bg, 0, 0);
-      g.scale(bg.width / 1932, bg.width / 1932);
+      g.drawImage(bg, 0, 0, 1800, 1800);
+      g.scale(3, 3);
 
       const text = (s, x, y, size, weight, family, color, align, max) => {
-        do g.font = weight + ' ' + size + 'px ' + family; while (g.measureText(s).width > max && --size > 10);
+        do g.font = weight + ' ' + size + 'px ' + family; while (g.measureText(s).width > max && --size > 4);
         g.fillStyle = color;
         g.textAlign = align;
         g.fillText(s, x, y);
-        return g.measureText(s).width;
       };
 
-      text((course.name || 'Course').toUpperCase(), 966, 318, 84, 300, SANS, '#000', 'center', 1600);
+      text((course.name || 'Course').toUpperCase(), 300, 108, 21, 300, SANS, '#000', 'center', 400);
 
+      const rating = ratingOf(course, S.st) || '–';
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      let rs = 120, m;
+      do {
+        g.font = 'bold ' + rs + 'px ' + HAND;
+        m = g.measureText(rating);
+      } while (m.actualBoundingBoxLeft + m.actualBoundingBoxRight > 250 && --rs > 10);
       g.save();
-      g.translate(964, 745);
+      g.translate(299, 241);
       g.rotate(5 * Math.PI / 180);
-      g.textBaseline = 'middle';
-      text(ratingOf(course, S.st) || '–', 0, 20, 480, 'bold', HAND, '#520000', 'center', 1000);
+      g.fillStyle = '#520000';
+      g.fillText(rating,
+        -(m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2,
+        (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
       g.restore();
 
-      if (S.st !== null) text(+(S.st * 100).toFixed(2) + '%', 966, 1255, 110, 400, HAND, '#520000', 'center', 600);
+      if (S.st !== null) text(+(S.st * 100).toFixed(2) + '%', 300, 392, 36, 400, HAND, '#520000', 'center', 190);
 
+      const LINE_Y = [432, 464, 495, 527, 558];
       course.comps.slice(0, 10).forEach((comp, i) => {
-        const x = i < 5 ? 595 : 1451, y = 1371 + (i % 5) * 108.3, grade = S.rows[i].g;
-        if (grade !== null) text(+(grade * 100).toFixed(1) + '%', x, y, 52, 300, SANS, '#520000', 'center', 560);
+        const x = i < 5 ? 192 : 441, grade = S.rows[i].g;
+        if (grade !== null) text(+(grade * 100).toFixed(1) + '%', x, LINE_Y[i % 5], 16, 300, SANS, '#520000', 'center', 160);
       });
 
       cv.toBlob(b => { if (b) saveBlob(b, 'bluebook-' + fileSafe(course.name) + '.png'); }, 'image/png');
     }
 
     function drawTabs() {
-      grab('nav').innerHTML =
-        allData.courses.map((c, i) =>
-          i === allData.cur
-            ? '<b>[' + safe(c.name || 'Untitled') + ']</b>'
-            : '<button onclick="switchCourse(' + i + ')">' + safe(c.name || 'Untitled') + '</button>'
-        ).join(' ') +
-        ' <button onclick="addCourse()">+ add course</button>';
+      const tn = safe(termName(curTerm));
+      grab('nav').innerHTML = screen === 'home' ? '' :
+        '<button onclick="goHome()">Home</button> › ' +
+        (screen === 'term'
+          ? '<b>' + tn + '</b>'
+          : '<button onclick="openTerm(\'' + curTerm + '\')">' + tn + '</button> › <b>' + safe(thisCourse().name || 'Untitled') + '</b>');
+    }
+
+    function workOptions(course, tool) {
+      const comp = course.comps[tool.c];
+      const picked = comp && tool.w >= 0 && tool.w < comp.works.length ? +tool.w : -1;
+      return '<option value="-1"' + (picked < 0 ? ' selected' : '') + '>Next work</option>' +
+        (comp ? comp.works.map((w, m) =>
+          '<option value="' + m + '"' + (m === picked ? ' selected' : '') + '>' + safe(w.n || 'Work ' + (m + 1)) + '</option>'
+        ).join('') : '');
     }
 
     function optionList(course, selectedIdx) {
@@ -720,22 +783,165 @@
       ).join('');
     }
 
+    function goHome() { screen = 'home'; drawEverything(); scrollTo(0, 0); }
+    function showInfo() {
+      grab('mt').textContent = 'Guide';
+      grab('mb').innerHTML = grab('how').innerHTML;
+      grab('mod').hidden = false;
+    }
+
+    function openTerm(id) { curTerm = id; screen = 'term'; drawEverything(); scrollTo(0, 0); }
+    function openCourse(i) {
+      allData.cur = i;
+      curTerm = thisCourse().term;
+      screen = 'course';
+      saveStuff();
+      drawEverything();
+      scrollTo(0, 0);
+    }
+
+    function drawHome() {
+      drawTabs();
+      const count = id => { const n = allData.courses.filter(c => c.term === id).length; return n + (n === 1 ? ' course' : ' courses'); };
+      grab('app').innerHTML = allData.years.map((y, yi) =>
+        '<h3><span><b id="yl' + yi + '">' + safe(y.name || 'School year') + '</b> ' +
+        '<button class="edit" title="Rename" onclick="renameYear(' + yi + ')">' + PEN + '</button></span>' +
+        '<button onclick="delYear(' + yi + ',this)">Delete</button></h3>' +
+        '<div class="cards wide">' + y.terms.map(t =>
+          '<button class="card" onclick="openTerm(\'' + t.id + '\')"><b>' + safe(t.name) + '</b><span>' + count(t.id) + '</span></button>'
+        ).join('') + '</div>'
+      ).join('') +
+      '<h3>Add school year</h3>' +
+      '<p>Name <input id="yn" placeholder="AY 2026-2027"> <select id="ys">' +
+      '<option value="2">Semester</option><option value="3">Trimester</option><option value="4">Quarter</option></select> ' +
+      '<button onclick="addYear()">+ add</button></p>';
+    }
+
+    function drawTerm() {
+      drawTabs();
+      const list = allData.courses.map((c, i) => ({ c, i })).filter(o => o.c.term === curTerm);
+      grab('app').innerHTML = '<h3>' + safe(termName(curTerm)) + '</h3>' +
+        (list.length ? '<div class="cards">' + list.map(o => {
+          const S = crunch(o.c);
+          return '<div class="card" tabindex="0" role="button" data-ci="' + o.i + '"' + (okColor(o.c.color) ? ' style="--main:' + o.c.color + ';--ink:' + inkOf(o.c.color) + '"' : '') + '>' +
+            '<div class="cn"><b id="cc' + o.i + '">' + safe(o.c.name || 'Untitled') + '</b> ' +
+            '<button class="edit" title="Rename" onclick="renameCourse(' + o.i + ')">' + PEN + '</button></div>' +
+            '<span>' + asPercent(S.st) + '</span>' +
+            '<span class="big">' + safe(ratingOf(o.c, S.st) || '–') + '</span></div>';
+        }).join('') + '</div><p class="sm">Tip: hold a course (or right-click) for color, duplicate and delete.</p>' : '<p class="sm">No courses yet.</p>') +
+        '<p><button onmousedown="event.preventDefault()" onclick="addCourse()">+ add course</button></p>';
+    }
+
+    function renameYear(yi) {
+      const label = grab('yl' + yi);
+      if (!label) return;
+      const pen = label.parentNode.querySelector('.edit');
+      pen.hidden = true;
+      const box = document.createElement('input');
+      box.value = allData.years[yi].name;
+      box.placeholder = 'School year';
+      label.replaceWith(box);
+      box.focus();
+      box.select();
+
+      box.oninput = () => { allData.years[yi].name = box.value; saveStuff(); };
+      box.onblur = () => {
+        const back = document.createElement('b');
+        back.id = 'yl' + yi;
+        back.textContent = allData.years[yi].name || 'School year';
+        box.replaceWith(back);
+        pen.hidden = false;
+      };
+    }
+
+    function colorMenu(i) {
+      const c = allData.courses[i];
+      if (!c) return;
+      grab('mt').textContent = c.name || 'Untitled';
+      grab('mb').innerHTML = THEMES.map(t =>
+        '<button class="sw" title="' + t[0] + '" style="background:' + t[1] + '" onclick="setCourseColor(' + i + ',\'' + t[1] + '\')"></button>'
+      ).join('') + '<br><button onclick="setCourseColor(' + i + ',\'\')">Default color</button> ' +
+      '<button onclick="dupCourse(' + i + ')">Duplicate</button> ' +
+      '<button onclick="event.stopPropagation();delCourse(' + i + ',this)">Delete</button>';
+      grab('mod').hidden = false;
+    }
+
+    function setCourseColor(i, hex) {
+      allData.courses[i].color = hex;
+      saveStuff();
+      drawEverything();
+    }
+
+    function renameCourse(i) {
+      const label = grab('cc' + i);
+      if (!label) return;
+      const pen = label.parentNode.querySelector('.edit');
+      pen.hidden = true;
+      const box = document.createElement('input');
+      box.value = allData.courses[i].name;
+      box.placeholder = 'Course';
+      label.replaceWith(box);
+      box.focus();
+      box.select();
+
+      box.oninput = () => { allData.courses[i].name = box.value; saveStuff(); };
+      box.onblur = () => {
+        const back = document.createElement('b');
+        back.id = 'cc' + i;
+        back.textContent = allData.courses[i].name || 'Untitled';
+        box.replaceWith(back);
+        pen.hidden = false;
+      };
+    }
+
+    function addYear() {
+      const name = grab('yn').value.trim() || 'School year ' + (allData.years.length + 1);
+      allData.years.push(newYear(name, +grab('ys').value));
+      saveStuff();
+      drawEverything();
+    }
+
+    function delYear(yi, btn) {
+      if (!btn.dataset.s) {
+        btn.dataset.s = 1;
+        btn.textContent = 'Click again to delete';
+        return;
+      }
+      const ids = allData.years[yi].terms.map(t => t.id);
+      allData.courses = allData.courses.filter(c => !ids.includes(c.term));
+      allData.years.splice(yi, 1);
+      if (!allData.years.length) allData.years.push(newYear('School year', 2));
+      if (!allData.courses.length) {
+        const c = makeCourse('Course 1');
+        c.term = allData.years[0].terms[0].id;
+        allData.courses.push(c);
+      }
+      allData.cur = Math.min(allData.cur, allData.courses.length - 1);
+      saveStuff();
+      drawEverything();
+    }
+
     function drawEverything() {
+      document.querySelectorAll('.home').forEach(el => { el.hidden = screen !== 'home'; });
+      grab('note').hidden = !ANNOUNCEMENT || screen !== 'home';
+      const open = thisCourse();
+      paintTheme(screen === 'course' && okColor(open.color) ? open.color : myColor);
+      if (screen === 'home') drawHome();
+      else if (screen === 'term') drawTerm();
+      else drawCourse();
+    }
+
+    function drawCourse() {
       drawTabs();
       const course = thisCourse(), tool = course.tool;
+      compassScore = null;
 
       if (course.comps.length) {
         const lastIdx = course.comps.length - 1;
         tool.c = Math.max(0, Math.min(+tool.c || 0, lastIdx));
-        tool.mc = Math.max(0, Math.min(+tool.mc || 0, lastIdx));
       }
 
       let html =
-        '<p>Course name: <input value="' + safe(course.name) + '" oninput="thisCourse().name=this.value;saveStuff();drawTabs()"> ' +
-        '<button onclick="dupCourse()">Duplicate course</button> ' +
-        '<button onclick="delCourse(this)">Delete course</button></p>';
-
-      html +=
         '<h3>Standing<button class="i" onclick="info(\'standing\')">i</button></h3>' +
         '<table>' +
         '<tr><td>Weight graded</td><td id="wg"></td></tr>' +
@@ -743,20 +949,23 @@
         '<tr><td><b>Standing</b></td><td id="sd"></td></tr>' +
         '<tr><td><b>Rating</b></td><td id="rt"></td><td class="rtnote"><div id="ack" hidden>The grade transmutation is unchanged, your rating may not be accurate. <button class="link" onclick="understood()">I understand</button></div></td></tr>' +
         '</table>' +
-        '<p class="sm">Export: <button onclick="exportExcel()">Excel (.xlsx)</button> <button onclick="exportBluebook()">Bluebook (.png)</button></p>';
+        '<p class="sm">Export: <button onclick="exportBluebook()">Bluebook (.png)</button></p>' +
 
-      html +=
         '<h3>Grade transmutation</h3>' +
-        '<p class="sm">Type the lowest percent for each rating and the upper end fills itself. Add decimals for courses with strict estimation. </p>' +
-        '<table class="sc"><tr><th>Percent</th><th>Rating</th><th></th></tr>' +
+        '<p class="sm">Upload your table image and manually edit for discrepancies.</p>' +
+        '<div class="sb">' +
+        '<p class="sm"><input type="file" accept="image/*" onclick="getReader()" onchange="readTable(this)"></p>' +
+        (course.scale.length
+          ? '<table class="sc"><tr><th>Percent</th><th>Rating</th><th><button tabindex="-1" title="Remove table" onclick="clearScale()">x</button></th></tr>' +
         course.scale.map((row, i) =>
           '<tr><td><input data-w="s" data-r="' + i + '" data-c="0" type="number" step="any" value="' + safe(row.lo) + '" oninput="setScale(' + i + ',\'lo\',this.value)"> – <span id="sh' + i + '"></span></td>' +
           '<td><input data-w="s" data-r="' + i + '" data-c="1" type="text" value="' + safe(row.r) + '" oninput="setScale(' + i + ',\'r\',this.value)"></td>' +
           '<td><button tabindex="-1" onclick="delScale(' + i + ')">x</button></td></tr>'
-        ).join('') +
-        '</table><p><button onclick="addScale()">+ add row</button></p>';
+        ).join('') + '</table>'
+          : '') +
+        '<p><button onclick="addScale()">+ add row</button></p></div>' +
 
-      html += '<h3>Components<button class="i" onclick="info(\'comps\')">i</button></h3><p>Total weight: <b id="tw"></b></p>';
+        '<h3>Components<button class="i" onclick="info(\'comps\')">i</button></h3><p>Total weight: <b id="tw"></b></p>';
 
       course.comps.forEach((comp, j) => {
         html +=
@@ -765,9 +974,10 @@
           '<td><b id="cn' + j + '">' + safe(comp.name || 'Component') + '</b> <button class="edit" title="Rename" onclick="renameComp(' + j + ')">' + PEN + '</button></td>' +
           '<td>Weight <input type="number" min="0" step="any" value="' + safe(comp.w) + '" oninput="setComp(' + j + ',\'w\',this.value)">%</td>' +
           '<td>Grade: <b id="g' + j + '"></b></td>' +
+          '<td>Weighted: <b id="ge' + j + '"></b></td>' +
           '<td><button onclick="delComp(' + j + ')">Remove component</button></td>' +
           '</tr>' +
-          '<tr><td colspan="4">' +
+          '<tr><td colspan="5">' +
           (comp.works.length
             ? '<table class="in"><tr><th>Work</th><th>Score</th><th>Total</th><th>%</th><th></th></tr>'
             : '');
@@ -789,26 +999,28 @@
           '</td></tr></table>';
       });
 
-      html += '<p class="row"><button onclick="addComp()">+ add component</button><span><button onclick="undo()">Undo</button> <button onclick="redo()">Redo</button></span></p>';
-
       html +=
-        '<h3>Score needed for a target<button class="i" onclick="info(\'target\')">i</button></h3>' +
-        '<div class="f">' +
-        '<label>Component <select onchange="changeTargetComp(this,\'c\',\'t\')">' + optionList(course, tool.c) + '</select></label>' +
-        '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.t) + '" oninput="setTool(\'t\',this.value)"></label>' +
-        '<div class="pair"><label>Target standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)"><span>%</span></label>' +
-        '<label>or Rating <select id="tr" onchange="pickRating(this.value)"></select></label><span id="tgtNote" class="lower"></span></div>' +
-        '</div>' +
-        '<p id="need"></p>';
+        '<p class="row"><button onclick="addComp()">+ add component</button><span><button onclick="undo()">Undo</button> <button onclick="redo()">Redo</button></span></p>' +
 
-      html +=
-        '<h3>Score to keep your standing<button class="i" onclick="info(\'keep\')">i</button></h3>' +
-        '<div class="f">' +
-        '<label>Component <select onchange="changeTargetComp(this,\'mc\',\'mt\')">' + optionList(course, tool.mc) + '</select></label>' +
-        '<label>Next work total <input placeholder="100" type="number" min="0" value="' + safe(tool.mt) + '" oninput="setTool(\'mt\',this.value)"></label>' +
+        '<h3>Score compass<button class="i" onclick="info(\'compass\')">i</button></h3>' +
+        '<div class="cs">' +
+        '<div class="top">' +
+        '<label>Component <select onchange="changeTargetComp(this)">' + optionList(course, tool.c) + '</select></label>' +
+        '<label>Work <select onchange="changeCompassWork(this)">' + workOptions(course, tool) + '</select></label>' +
+        '<label>Total <input id="ctin" placeholder="100" type="number" min="0" value="' + safe(tool.t) + '" oninput="setTool(\'t\',this.value)"></label>' +
+        '<label>Goal standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)">%</label>' +
+        '<label>or <select id="tr" onchange="pickRating(this.value)"></select></label>' +
+        '<span id="tgtNote" class="lower"></span>' +
         '</div>' +
-        '<p id="keep"></p>' +
-        '<p class="sm"><b>How to use these:</b> Pick the component you want to plan for (e.g. Final exam), then enter the total items of the next work under "Score needed for a target". <b>Ensure that you have not inputted a score</b> under the work tab for the component. Then enter the standing you are aiming for, and it shows the lowest score you need on that work to reach it. For "Score to keep your standing", it shows the score you need to keep your current standing. </p>';
+        '<div class="mid">' +
+        '<div class="sl"><input id="cr" type="range" min="0" step="1" value="0" oninput="moveCompass(this.value)"><span id="tkg" class="tick" data-l="goal" hidden></span><span id="tkk" class="tick keep" data-l="keep" hidden></span></div>' +
+        '<p class="row"><span>Score <input id="cb" type="number" min="0" step="any" oninput="moveCompass(this.value)"> / <b id="ct"></b></span>' +
+        '<span><button id="csave" onclick="saveCompass()">Save as work</button></span></p>' +
+        '<p id="cst"></p>' +
+        '</div>' +
+        '<div id="need"></div>' +
+        '</div>' +
+        '<p class="sm"><b>How to use this:</b> Pick a <b>Component</b> and a <b>Work</b>, or <b>Next work</b> to plan a new one, then set your goal. Slide the score to see how it changes your standing. The <b>goal</b> mark is the score you need, and <b>keep</b> is the score that holds your current standing. <b>Save as work</b> or <b>Update work</b> records the score.</p>';
 
       grab('app').innerHTML = html;
       redoMath();
@@ -863,44 +1075,52 @@
             'A component\'s grade is the total score you earned divided by the total points available in it.',
             'Grade = Σ(Score) ÷ Σ(Total)',
             lines.join('<br>')) +
+          part('Weighted grade',
+            'A component\'s weighted grade is its grade times its weight. The most it can give is its weight, so a 60% component at 90% gives 54 out of 60. These add up to your current grade.',
+            'Weighted = Weight × Grade',
+            c.comps.map((p, i) => S.rows[i].g === null ? nm(i) + ': not graded yet' : nm(i) + ' = ' + n(S.rows[i].w) + ' × ' + n(S.rows[i].g) + ' ' + eq(S.rows[i].w * S.rows[i].g)).join('<br>')) +
           part('Total weight',
             'The weights of all your components should add up to 100%.',
             'Total weight = Σ(Weight)',
             c.comps.length ? '= ' + S.rows.map(r => n(r.w)).join(' + ') + ' ' + eq(S.W) : '') +
           decimals;
-        
-      } else if (k === 'target') {
-        title = 'Score needed for a target';
-        const i = Math.min(t.c, c.comps.length - 1), r = S.rows[i], T = toNum(t.target), nx = toNum(t.t);
-        let work = '';
-        if (r && r.w > 0 && nx > 0 && !isNaN(T)) {
-          let ow = 0, oe = 0;
-          graded.filter(j => j !== i).forEach(j => { ow += S.rows[j].w; oe += S.rows[j].w * S.rows[j].g; });
-          const need = ((T / 100 * (ow + r.w) - oe) / r.w) * (r.t + nx) - r.s;
-          work = '= [(' + n(T / 100) + ' × (' + n(ow) + ' + ' + n(r.w) + ') − ' + n(oe) + ') ÷ ' + n(r.w) + '] × (' +
-            n(r.t) + ' + ' + n(nx) + ') − ' + n(r.s) + ' = ' + roundUp(need);
-        }
-        html =
-          part('',
-            'This finds the lowest score on your next work that lifts your standing to the target. Only components that already have scores count as the other components.',
-            'Score = [(T × (Wo + Wc) − Eo) ÷ Wc] × (Tc + N) − Sc',
-            work) +
-          '<span class="ex">T = target standing<br>Wo = weight graded in the other components<br>Eo = what those components earned, Σ(Weight × Grade)<br>Wc = weight of this component<br>Tc = total already entered in it<br>Sc = score already entered in it<br>N = total of the next work<br><br>Percentages are written as decimals (60% = 0.6).</span>';
 
-      } else if (k === 'keep') {
-        title = 'Score to keep your standing';
-        const i = Math.min(t.mc, c.comps.length - 1), r = S.rows[i], nx = toNum(t.mt);
-        let work = '';
-        if (r && S.st !== null && nx > 0) {
-          const g = r.g !== null ? r.g : S.st;
-          work = '= ' + n(g) + ' × ' + n(nx) + ' = ' + roundUp(g * nx);
+      } else if (k === 'compass') {
+        title = 'Score compass';
+        const q = compassCalc();
+        let atWork = '', needWork = '', keepWork = '';
+        let keepFormula = 'Score to keep = Grade × N';
+        if (q.ok) {
+          const x = compassScore === null ? defaultSlide(q) : compassScore, w = n(q.row.w);
+          const rest = ' × (' + n(q.t0) + ' + ' + n(q.N) + ') − ' + n(q.s0) + ' = ';
+          atWork = '= [' + n(q.oe) + ' + ' + w + ' × (' + n(q.s0) + ' + ' + n(x) + ') ÷ (' + n(q.t0) + ' + ' + n(q.N) + ')] ÷ (' + n(q.ow) + ' + ' + w + ') ' + eq(q.at(x));
+          if (!isNaN(q.needed)) needWork = '= [(' + n(q.T) + ' × (' + n(q.ow) + ' + ' + w + ') − ' + n(q.oe) + ') ÷ ' + w + ']' + rest + roundUp(q.needed);
+          if (!isNaN(q.keep)) {
+            if (q.cur !== undefined) {
+              keepFormula = 'Score to keep = current score of the work';
+              keepWork = '= ' + n(q.cur);
+            } else if (q.t0 > 0) {
+              keepWork = '= ' + n(q.s0 / q.t0) + ' × ' + n(q.N) + ' = ' + roundUp(q.keep);
+            } else {
+              keepFormula = 'Score to keep = Standing × N';
+              keepWork = '= ' + n(q.S.st) + ' × ' + n(q.N) + ' = ' + roundUp(q.keep);
+            }
+          }
         }
         html =
-          part('',
-            'To hold your standing, score the same percentage you have now: your grade in this component if it has scores, otherwise your overall standing.',
-            'Score to keep = Grade × N',
-            work) +
-          '<span class="ex">Grade = this component\'s grade (or your standing if it has no scores yet)<br>N = total of the next work<br><br>Percentages are written as decimals (60% = 0.6).</span>';
+          part('Standing at a score',
+            'This shows your standing if you score x on the chosen work. If you picked a work that already has a score, its old score is taken out first. The other graded components stay as they are.',
+            'Standing = [Eo + Wc × (Sc + x) ÷ (Tc + N)] ÷ (Wo + Wc)',
+            atWork) +
+          '<span class="ex">x = score on the chosen work<br>T = goal standing<br>Wo = weight graded in the other components<br>Eo = what those components earned, Σ(Weight × Grade)<br>Wc = weight of this component<br>Tc = total already in this component, without the chosen work<br>Sc = score already in this component, without the chosen work<br>N = total of the chosen work<br><br>Percentages are written as decimals (60% = 0.6).</span>' +
+          part('Score for your goal',
+            'This finds the lowest score on the chosen work that lifts your standing to the goal standing.',
+            'Score = [(T × (Wo + Wc) − Eo) ÷ Wc] × (Tc + N) − Sc',
+            needWork) +
+          part('Score to keep',
+            'To keep your standing, score the same percent as the component\'s current grade (or your standing, if the component has no scores yet).',
+            keepFormula,
+            keepWork);
       }
 
       grab('mt').textContent = title;
@@ -935,6 +1155,7 @@
 
       S.rows.forEach((row, j) => {
         grab('g' + j).textContent = asPercent(row.g);
+        grab('ge' + j).textContent = row.g === null ? '–' : (row.w * row.g * 100).toFixed(2) + ' / ' + +(row.w * 100).toFixed(2) + '%';
         let lastTotal = 10;
         course.comps[j].works.forEach((work, m) => {
           const sc = toNum(work.s), tot = toNum(work.t);
@@ -955,72 +1176,162 @@
       grab('cg').textContent = asPercent(S.G);
       grab('sd').innerHTML = '<b>' + asPercent(S.st) + '</b>';
       grab('rt').innerHTML = '<b>' + safe(ratingOf(course, S.st) || '–') + '</b>';
-      grab('ack').hidden = !!course.ack || S.st === null || !isDefaultScale(course);
+      grab('ack').hidden = !!allData.scale || !!course.ack || S.st === null || !isDefaultScale(course);
       course.scale.forEach((r, i) => { grab('sh' + i).textContent = scaleHi(course.scale, i); });
       const tg = toNum(tool.target);
       grab('tr').innerHTML = '<option value="">–</option>' + course.scale.map((r, i) =>
         '<option value="' + i + '"' + (i === rowIdx(course, tg / 100) ? ' selected' : '') + '>' + safe(r.r || '?') + '</option>').join('');
 
-      const compCount = course.comps.length;
-      const targetIdx = Math.min(tool.c, compCount - 1);
-      const keepIdx = Math.min(tool.mc, compCount - 1);
+      redoCompass();
+    }
 
-      const wantedStanding = toNum(tool.target) / 100;
-      const isLower = S.st !== null && !isNaN(wantedStanding) && wantedStanding < S.st - 1e-9;
+    let compassScore = null;
+
+    function compassCalc() {
+      const course = thisCourse(), S = crunch(course), tool = course.tool;
+      const i = Math.min(tool.c, course.comps.length - 1);
+      const row = S.rows[i], comp = course.comps[i], T = toNum(tool.target) / 100;
+      const wi = comp && tool.w >= 0 && tool.w < comp.works.length ? +tool.w : -1;
+      const q = { S, i, row, T, wi, N: toNum(tool.t), ok: false };
+      if (!row) { q.msg = 'Add a component first.'; return q; }
+      if (!(row.w > 0)) { q.msg = 'Set a weight above 0 for this component.'; return q; }
+
+      let s0 = row.s, t0 = row.t;
+      if (wi >= 0) {
+        const work = comp.works[wi], sc = toNum(work.s), tot = toNum(work.t);
+        q.N = tot;
+        if (!(tot > 0)) { q.msg = 'Enter a total for this work first.'; return q; }
+        if (!isNaN(sc)) { s0 -= sc; t0 -= tot; q.cur = sc; }
+      } else if (!(q.N > 0)) {
+        q.msg = 'Enter the total of the next work.';
+        return q;
+      }
+
+      let ow = 0, oe = 0;
+      S.rows.forEach((other, j) => {
+        if (j !== i && other.g !== null) {
+          ow += other.w;
+          oe += other.w * other.g;
+        }
+      });
+
+      const N = q.N, need = goal => ((goal * (ow + row.w) - oe) / row.w) * (t0 + N) - s0;
+      q.ok = true;
+      q.ow = ow;
+      q.oe = oe;
+      q.s0 = s0;
+      q.t0 = t0;
+      q.at = x => (oe + row.w * (s0 + x) / (t0 + N)) / (ow + row.w);
+      q.needed = isNaN(T) ? NaN : need(T);
+      q.keep = S.st === null ? NaN : need(S.st);
+      return q;
+    }
+
+    function defaultSlide(q) {
+      if (q.cur !== undefined) return Math.min(Math.max(q.cur, 0), q.N);
+      const v = isNaN(q.needed) ? 0 : Math.ceil(q.needed - 1e-9);
+      return Math.min(Math.max(v, 0), q.N);
+    }
+
+    function moveCompass(v) {
+      const x = v === null ? null : toNum(v);
+      if (x !== null && isNaN(x)) return;
+      compassScore = x;
+      redoCompass();
+    }
+
+    function saveCompass() {
+      const course = thisCourse(), q = compassCalc();
+      if (!q.ok || compassScore === null) return;
+      const comp = course.comps[q.i], h = H(course);
+      const work = q.wi >= 0 ? comp.works[q.wi] : comp.works.find(w => w.s === '' && toNum(w.t) > 0);
+      if (work) {
+        h.undo.push(h.last);
+        h.redo = [];
+        work.s = compassScore;
+        if (q.wi < 0) work.t = q.N;
+      } else {
+        comp.works.push({ n: '', s: compassScore, t: q.N });
+      }
+      compassScore = null;
+      saveStuff();
+      drawEverything();
+    }
+
+    function redoCompass() {
+      const course = thisCourse(), tool = course.tool, q = compassCalc(), now = q.S.st;
+      const range = grab('cr'), box = grab('cb'), tin = grab('ctin'), tkg = grab('tkg'), tkk = grab('tkk');
+      range.disabled = box.disabled = grab('csave').disabled = !q.ok;
+      grab('csave').textContent = q.wi >= 0 ? 'Update work' : 'Save as work';
+      tin.disabled = q.wi >= 0;
+      if (document.activeElement !== tin) tin.value = q.wi >= 0 ? (q.N > 0 ? q.N : '') : (tool.t == null ? '' : tool.t);
+
+      const isLower = now !== null && !isNaN(q.T) && q.T < now - 1e-9;
       grab('tgtNote').textContent = isLower ? 'lower than your current standing' : '';
 
-      let needText = 'Add a component first.';
-      if (targetIdx >= 0) {
-        const row = S.rows[targetIdx];
-        const nextTotal = toNum(tool.t);
-
-        if (!(row.w > 0)) {
-          needText = 'Set a weight above 0 for this component.';
-        } else if (!(nextTotal > 0) || isNaN(wantedStanding)) {
-          needText = 'Enter the total items and a target.';
-        } else {
-          let othersEarned = 0, othersWeight = 0;
-          S.rows.forEach((other, i) => {
-            if (i !== targetIdx && other.g !== null) {
-              othersEarned += other.w * other.g;
-              othersWeight += other.w;
-            }
-          });
-
-          const needed = ((wantedStanding * (othersWeight + row.w) - othersEarned) / row.w) * (row.t + nextTotal) - row.s;
-          const bestCase = (othersEarned + row.w * (row.s + nextTotal) / (row.t + nextTotal)) / (othersWeight + row.w);
-          const worstCase = (othersEarned + row.w * row.s / (row.t + nextTotal)) / (othersWeight + row.w);
-
-          if (needed <= 0) {
-            needText = '0 / ' + nextTotal + ' already gets you <b>' + asPercent(worstCase) + '</b>, not ' + asPercent(wantedStanding) + '.';
-          } else if (needed > nextTotal + 1e-9) {
-            needText = 'Not reachable. Full marks (' + nextTotal + ' / ' + nextTotal + ') gives only ' + asPercent(bestCase) + '.';
-          } else {
-            needText = 'To reach a standing of <b' + (isLower ? ' class="lower"' : '') + '>' + asPercent(wantedStanding) + '</b>' + (ratingOf(course, wantedStanding) ? ' (' + safe(ratingOf(course, wantedStanding)) + ')' : '') + ', score at least <b>' + roundUp(needed) + ' / ' + nextTotal + '</b> (' + (needed / nextTotal * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[targetIdx].name || 'component') + '</b>.';
-          }
-        }
+      if (!q.ok) {
+        tkg.hidden = tkk.hidden = true;
+        box.value = '';
+        grab('ct').textContent = '';
+        grab('cst').textContent = '';
+        grab('need').textContent = q.msg;
+        return;
       }
-      grab('need').innerHTML = needText;
 
-      let keepText = 'Add a component first.';
-      if (keepIdx >= 0) {
-        const row = S.rows[keepIdx];
-        const nextTotal = toNum(tool.mt);
+      if (compassScore === null) compassScore = defaultSlide(q);
+      compassScore = Math.min(Math.max(compassScore, 0), q.N);
+      const x = compassScore, st = q.at(x), r2 = v => +(+v).toFixed(2);
+      range.max = q.N;
+      range.value = x;
+      if (document.activeElement !== box) box.value = r2(x);
+      grab('ct').textContent = q.N;
 
-        if (S.st === null) {
-          keepText = 'Enter scores first.';
-        } else if (!(nextTotal > 0)) {
-          keepText = 'Enter the total items.';
-        } else {
-          const baseline = row.g !== null ? row.g : S.st;
-          keepText = 'To keep your standing of <b>' + asPercent(S.st) + '</b>' + (ratingOf(course, S.st) ? ' (' + safe(ratingOf(course, S.st)) + ')' : '') + ', score at least <b>' + roundUp(baseline * nextTotal) + ' / ' + nextTotal + '</b> (' + (baseline * 100).toFixed(1) + '%) on your next <b>' + safe(course.comps[keepIdx].name || 'component') + '</b>.';
-        }
+      const place = (el, v) => {
+        const p = Math.min(Math.max(v / q.N * 100, 0), 100);
+        el.style.left = 'calc(' + p + '% + ' + (8 - p * 0.16) + 'px)';
+        el.hidden = false;
+      };
+      if (!isNaN(q.needed) && q.needed <= q.N + 1e-9) place(tkg, Math.max(Math.ceil(q.needed - 1e-9), 0));
+      else tkg.hidden = true;
+      if (!isNaN(q.keep) && q.keep >= 0 && q.keep <= q.N + 1e-9) place(tkk, q.keep);
+      else tkk.hidden = true;
+
+      const rt = ratingOf(course, st);
+      const line = 'Score <b>' + r2(x) + ' / ' + q.N + '</b> (' + (x / q.N * 100).toFixed(1) + '%) and your standing becomes <b class="' + (now !== null && st < now - 1e-9 ? 'lower' : 'good') + '">' + asPercent(st) + '</b>' + (rt ? ' (' + safe(rt) + ')' : '') + '.';
+      grab('cst').innerHTML = line;
+
+      const comp = course.comps[q.i];
+      const where = q.wi >= 0
+        ? '<b>' + safe(comp.works[q.wi].n || 'Work ' + (q.wi + 1)) + '</b>'
+        : 'your next <b>' + safe(comp.name || 'component') + '</b>';
+
+      let goalText;
+      if (isNaN(q.T)) {
+        goalText = 'Enter a goal standing.';
+      } else if (q.needed <= 0) {
+        goalText = '0 / ' + q.N + ' already gets you <b>' + asPercent(q.at(0)) + '</b>, not ' + asPercent(q.T) + '.';
+      } else if (q.needed > q.N + 1e-9) {
+        goalText = 'Not reachable. Full marks (' + q.N + ' / ' + q.N + ') gives only ' + asPercent(q.at(q.N)) + '.';
+      } else {
+        goalText = 'To reach a standing of <b' + (isLower ? ' class="lower"' : '') + '>' + asPercent(q.T) + '</b>' + (ratingOf(course, q.T) ? ' (' + safe(ratingOf(course, q.T)) + ')' : '') + ', score at least <b>' + roundUp(q.needed) + ' / ' + q.N + '</b> (' + (q.needed / q.N * 100).toFixed(1) + '%) on ' + where + '.';
       }
-      grab('keep').innerHTML = keepText;
+
+      let keepText;
+      if (now === null) {
+        keepText = 'Enter scores first.';
+      } else {
+        const keepOf = ' your standing of <b>' + asPercent(now) + '</b>' + (ratingOf(course, now) ? ' (' + safe(ratingOf(course, now)) + ')' : '');
+        if (q.keep <= 0) keepText = '0 / ' + q.N + ' already keeps' + keepOf + '.';
+        else if (q.keep > q.N + 1e-9) keepText = 'No score on ' + where + ' keeps' + keepOf + '. Full marks gives ' + asPercent(q.at(q.N)) + '.';
+        else keepText = 'To keep' + keepOf + ', score at least <b>' + roundUp(q.keep) + ' / ' + q.N + '</b> (' + (q.keep / q.N * 100).toFixed(1) + '%) on ' + where + '.';
+      }
+
+      grab('need').innerHTML = goalText + '<br>' + keepText;
     }
 
     function setComp(j, field, value) {
       thisCourse().comps[j][field] = value;
+      compassScore = null;
       saveStuff();
       redoMath();
       if (field === 'name') refreshDropdowns();
@@ -1030,57 +1341,92 @@
       const course = thisCourse(), tool = course.tool;
       const dropdowns = grab('app').querySelectorAll('select:not(#tr)');
       if (dropdowns[0]) dropdowns[0].innerHTML = optionList(course, tool.c);
-      if (dropdowns[1]) dropdowns[1].innerHTML = optionList(course, tool.mc);
+      if (dropdowns[1]) dropdowns[1].innerHTML = workOptions(course, tool);
     }
 
     function setWork(j, m, field, value) {
       thisCourse().comps[j].works[m][field] = value;
+      compassScore = null;
       saveStuff();
       redoMath();
+      if (field === 'n') refreshDropdowns();
     }
 
-    function changeTargetComp(dropdown, field, totalField) {
+    function changeTargetComp(dropdown) {
       const course = thisCourse(), picked = +dropdown.value;
-      course.tool[field] = picked;
+      course.tool.c = picked;
+      course.tool.w = -1;
       const comp = course.comps[picked];
       if (comp) {
         for (let i = comp.works.length - 1; i >= 0; i--) {
           const tot = toNum(comp.works[i].t);
           if (tot > 0) {
-            course.tool[totalField] = tot;
+            course.tool.t = tot;
             break;
           }
         }
       }
-      const totalBox = dropdown.closest('.f').querySelector('input');
-      if (totalBox) totalBox.value = course.tool[totalField] == null ? '' : course.tool[totalField];
+      const totalBox = dropdown.closest('.top').querySelector('input');
+      if (totalBox) totalBox.value = course.tool.t == null ? '' : course.tool.t;
+      compassScore = null;
+      saveStuff();
+      redoMath();
+      refreshDropdowns();
+    }
+
+    function changeCompassWork(dropdown) {
+      thisCourse().tool.w = +dropdown.value;
+      compassScore = null;
       saveStuff();
       redoMath();
     }
 
     function setTool(field, value) {
       thisCourse().tool[field] = value;
+      compassScore = null;
       saveStuff();
       redoMath();
     }
 
-    function setScale(i, field, value) {
-      thisCourse().scale[i][field] = value;
+    function shareScale(rows) {
+      const followers = allData.courses.filter(isDefaultScale);
+      allData.scale = rows.map(r => ({ lo: r.lo, r: r.r }));
+      followers.forEach(c => { c.scale = defaultScale(); });
+    }
+
+    function changeScale(change) {
+      const course = thisCourse();
+      const followers = course.src ? allData.courses.filter(c => c !== course && isDefaultScale(c)) : [];
+      change(course.scale);
+      if (course.src) {
+        allData.scale = course.scale.map(r => ({ lo: r.lo, r: r.r }));
+        followers.forEach(c => { c.scale = defaultScale(); });
+      }
       saveStuff();
+    }
+
+    function setScale(i, field, value) {
+      changeScale(sc => { sc[i][field] = value; });
       redoMath();
     }
 
     function addScale() {
       const sc = thisCourse().scale;
-      sc.push({ lo: '', r: '' });
-      saveStuff();
+      changeScale(rows => rows.push({ lo: '', r: '' }));
       drawEverything();
       const box = grab('app').querySelector('[data-w="s"][data-r="' + (sc.length - 1) + '"][data-c="0"]');
       if (box) box.focus();
     }
 
     function delScale(i) {
-      thisCourse().scale.splice(i, 1);
+      changeScale(sc => sc.splice(i, 1));
+      drawEverything();
+    }
+
+    function clearScale() {
+      const course = thisCourse();
+      course.scale = [];
+      course.src = false;
       saveStuff();
       drawEverything();
     }
@@ -1102,6 +1448,7 @@
     }
 
     function delComp(j) {
+      thisCourse().tool.w = -1;
       thisCourse().comps.splice(j, 1);
       saveStuff();
       drawEverything();
@@ -1117,59 +1464,129 @@
     }
 
     function delWork(j, m) {
+      thisCourse().tool.w = -1;
       thisCourse().comps[j].works.splice(m, 1);
       saveStuff();
       drawEverything();
     }
 
-    function switchCourse(i) {
-      allData.cur = i;
-      saveStuff();
-      drawEverything();
-    }
-
     function addCourse() {
-      allData.courses.push(makeCourse('Course ' + (allData.courses.length + 1)));
-      allData.cur = allData.courses.length - 1;
+      const used = allData.courses.filter(x => x.term === curTerm).map(x => x.name);
+      let n = used.length + 1;
+      while (used.includes('Course ' + n)) n++;
+      const c = makeCourse('Course ' + n);
+      c.term = curTerm;
+      allData.courses.push(c);
       saveStuff();
       drawEverything();
+      renameCourse(allData.courses.length - 1);
     }
 
-    function dupCourse() {
-      const oldCur = allData.cur;
-      const copy = JSON.parse(JSON.stringify(thisCourse()));
+    function dupCourse(i) {
+      const copy = JSON.parse(JSON.stringify(allData.courses[i]));
+      delete copy.src;
       allData.courses.push(copy);
-      allData.cur = allData.courses.length - 1;
-      if (!saveStuff()) {
-        allData.courses.pop();
-        allData.cur = oldCur;
-      }
+      if (!saveStuff()) allData.courses.pop();
+      grab('mod').hidden = true;
       drawEverything();
     }
 
-    function delCourse(btn) {
+    function delCourse(i, btn) {
       if (!btn.dataset.s) {
         btn.dataset.s = 1;
         btn.textContent = 'Click again to delete';
         return;
       }
-      allData.courses.splice(allData.cur, 1);
-      if (!allData.courses.length) allData.courses.push(makeCourse('Course 1'));
+      allData.courses.splice(i, 1);
+      if (i < allData.cur) allData.cur--;
+      if (!allData.courses.length) {
+        const c = makeCourse('Course 1');
+        c.term = curTerm;
+        allData.courses.push(c);
+      }
       allData.cur = Math.min(allData.cur, allData.courses.length - 1);
       saveStuff();
+      grab('mod').hidden = true;
       drawEverything();
     }
 
     let activeComp = null;
     ['mouseover', 'pointerdown', 'focusin'].forEach(evName => {
       grab('app').addEventListener(evName, e => {
-        const box = e.target.closest ? e.target.closest('.cp') : null;
-        if (box) activeComp = +box.dataset.j;
+        const box = e.target.closest ? e.target.closest('.cp, .sb') : null;
+        if (box) activeComp = box.classList.contains('sb') ? 'scale' : +box.dataset.j;
       });
+    });
+
+    let holdTimer = null, held = false, startX = 0, startY = 0;
+    const cardOf = e => e.target.closest ? e.target.closest('.card[data-ci]') : null;
+
+    document.addEventListener('pointerdown', () => { held = false; }, true);
+
+    document.addEventListener('click', e => {
+      if (!held) return;
+      held = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+
+    grab('app').addEventListener('pointerdown', e => {
+      clearTimeout(holdTimer);
+      const card = cardOf(e);
+      if (!card || e.button !== 0 || e.target.closest('input, button')) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      holdTimer = setTimeout(() => { held = true; colorMenu(+card.dataset.ci); }, 400);
+    });
+
+    let pressEl = null;
+    const unpress = () => { if (pressEl) pressEl.classList.remove('press'); pressEl = null; };
+
+    document.addEventListener('pointerdown', e => {
+      unpress();
+      pressEl = e.button === 0 && e.target.closest ? e.target.closest('button, .card') : null;
+      if (pressEl) pressEl.classList.add('press');
+    });
+
+    function trackPress(x, y) {
+      if (!pressEl) return;
+      const under = document.elementFromPoint(x, y);
+      pressEl.classList.toggle('press', !!under && pressEl.contains(under));
+    }
+
+    document.addEventListener('touchmove', e => trackPress(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    ['touchend', 'touchcancel'].forEach(t => document.addEventListener(t, unpress));
+
+    document.addEventListener('pointermove', e => {
+      trackPress(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(holdTimer);
+    });
+
+    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, e => {
+      clearTimeout(holdTimer);
+      if (t === 'pointerup' || e.pointerType === 'mouse') unpress();
+    }));
+
+    grab('app').addEventListener('click', e => {
+      const card = cardOf(e);
+      if (!card || e.target.closest('input, button')) return;
+      openCourse(+card.dataset.ci);
+    });
+
+    grab('app').addEventListener('contextmenu', e => {
+      const card = cardOf(e);
+      if (!card) return;
+      e.preventDefault();
+      if (e.pointerType !== 'touch') colorMenu(+card.dataset.ci);
     });
 
     document.addEventListener('keydown', e => {
       const spot = e.target;
+
+      if (e.key === 'Enter' && spot.dataset && spot.dataset.ci !== undefined) {
+        openCourse(+spot.dataset.ci);
+        return;
+      }
 
       if (e.key === 'Escape' && !grab('mod').hidden) {
         e.preventDefault();
@@ -1190,6 +1607,7 @@
         }
       }
 
+      if (screen !== 'course') return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const k = e.key.toLowerCase();
         const wantsUndo = k === 'z' && !e.shiftKey;
@@ -1210,6 +1628,7 @@
         addComp();
       } else if (e.code === 'KeyW') {
         e.preventDefault();
+        if (activeComp === 'scale') return addScale();
         const comps = thisCourse().comps;
         if (!comps.length) return;
         const lastIdx = comps.length - 1;
@@ -1223,12 +1642,13 @@
       });
     }
 
-    const fit = () => { document.body.style.zoom = Math.min(1, document.documentElement.clientWidth / 520); };
+    const fit = () => { document.body.style.zoom = Math.min(1.05, document.documentElement.clientWidth / 450); };
     addEventListener('resize', fit);
     fit();
 
     drawEverything();
   </script>
 </body>
+  
 
 </html>
