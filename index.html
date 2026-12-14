@@ -19,6 +19,7 @@
     }
 
     function paintTheme(hex) {
+      document.querySelector('meta[name="theme-color"]').content = hex;
       const rootStyle = document.documentElement.style;
       if (hex.toLowerCase() === FALLBACK_COLOR.toLowerCase()) {
         ['--main', '--ink', '--light', '--bg', '--on'].forEach(v => rootStyle.removeProperty(v));
@@ -783,21 +784,41 @@
       ).join('');
     }
 
-    function goHome() { screen = 'home'; drawEverything(); scrollTo(0, 0); }
+    const DEPTH = { home: 0, term: 1, course: 2 };
+
+    function show(s) {
+      screen = 'home';
+      if (s && allTerms().some(t => t.id === s.term)) {
+        curTerm = s.term;
+        screen = 'term';
+        const c = allData.courses[s.i];
+        if (s.screen === 'course' && c && c.term === s.term) {
+          allData.cur = s.i;
+          screen = 'course';
+          saveStuff();
+        }
+      }
+      grab('mod').hidden = true;
+      drawEverything();
+      scrollTo(0, 0);
+    }
+
+    function goTo(s) {
+      const up = DEPTH[screen] - DEPTH[s.screen];
+      if (up > 0) return history.go(-up);
+      if (up < 0) history.pushState(s, '');
+      show(s);
+    }
+
+    function goHome() { goTo({ screen: 'home' }); }
+    function openTerm(id) { goTo({ screen: 'term', term: id }); }
+    function openCourse(i) { goTo({ screen: 'course', term: allData.courses[i].term, i }); }
+
+    addEventListener('popstate', e => show(e.state));
     function showInfo() {
       grab('mt').textContent = 'Guide';
       grab('mb').innerHTML = grab('how').innerHTML;
       grab('mod').hidden = false;
-    }
-
-    function openTerm(id) { curTerm = id; screen = 'term'; drawEverything(); scrollTo(0, 0); }
-    function openCourse(i) {
-      allData.cur = i;
-      curTerm = thisCourse().term;
-      screen = 'course';
-      saveStuff();
-      drawEverything();
-      scrollTo(0, 0);
     }
 
     function drawHome() {
@@ -1663,7 +1684,19 @@
     addEventListener('resize', fit);
     fit();
 
-    drawEverything();
+    show(history.state);
+
+    let watcher = null;
+    new MutationObserver(() => {
+      const open = !grab('mod').hidden;
+      if (open && !watcher && 'CloseWatcher' in window) {
+        watcher = new CloseWatcher();
+        watcher.onclose = () => { watcher = null; grab('mod').hidden = true; };
+      } else if (!open && watcher) {
+        watcher.destroy();
+        watcher = null;
+      }
+    }).observe(grab('mod'), { attributes: true, attributeFilter: ['hidden'] });
   </script>
 </body>
   
