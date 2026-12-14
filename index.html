@@ -1008,8 +1008,8 @@
         '<label>Component <select onchange="changeTargetComp(this)">' + optionList(course, tool.c) + '</select></label>' +
         '<label>Work <select onchange="changeCompassWork(this)">' + workOptions(course, tool) + '</select></label>' +
         '<label>Total <input id="ctin" placeholder="100" type="number" min="0" value="' + safe(tool.t) + '" oninput="setTool(\'t\',this.value)"></label>' +
-        '<label>Goal standing <input placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)">%</label>' +
-        '<label>or <select id="tr" onchange="pickRating(this.value)"></select></label>' +
+        '<label>Goal standing <input id="gin" placeholder="85" type="number" step="any" value="' + safe(tool.target) + '" oninput="setTool(\'target\',this.value)">%</label>' +
+        '<label>or <select id="tr" onfocus="this.value=\'\'" onchange="pickRating(this.value)" onblur="syncRating()"></select></label>' +
         '<span id="tgtNote" class="lower"></span>' +
         '</div>' +
         '<div class="mid">' +
@@ -1186,6 +1186,7 @@
     }
 
     let compassScore = null;
+    let snapGoal = false;
 
     function compassCalc() {
       const course = thisCourse(), S = crunch(course), tool = course.tool;
@@ -1228,7 +1229,7 @@
     }
 
     function defaultSlide(q) {
-      if (q.cur !== undefined) return Math.min(Math.max(q.cur, 0), q.N);
+      if (q.cur !== undefined && !snapGoal) return Math.min(Math.max(q.cur, 0), q.N);
       const v = isNaN(q.needed) ? 0 : Math.ceil(q.needed - 1e-9);
       return Math.min(Math.max(v, 0), q.N);
     }
@@ -1278,7 +1279,7 @@
         return;
       }
 
-      if (compassScore === null) compassScore = defaultSlide(q);
+      if (compassScore === null) { compassScore = defaultSlide(q); snapGoal = false; }
       compassScore = Math.min(Math.max(compassScore, 0), q.N);
       const x = compassScore, st = q.at(x), r2 = v => +(+v).toFixed(2);
       range.max = q.N;
@@ -1382,6 +1383,7 @@
     }
 
     function setTool(field, value) {
+      if (field === 'target') snapGoal = true;
       thisCourse().tool[field] = value;
       compassScore = null;
       saveStuff();
@@ -1431,10 +1433,18 @@
       drawEverything();
     }
 
+    function syncRating() {
+      const course = thisCourse(), sel = grab('tr');
+      if (!sel) return;
+      const i = rowIdx(course, toNum(course.tool.target) / 100);
+      sel.value = i < 0 ? '' : String(i);
+    }
+
     function pickRating(v) {
       const row = thisCourse().scale[v];
       if (!row) return;
       thisCourse().tool.target = row.lo;
+      snapGoal = true;
       saveStuff();
       drawEverything();
     }
@@ -1598,6 +1608,12 @@
       if (spot.tagName === 'INPUT' && spot.type !== 'file') {
         if (e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
+          if (e.key === 'Enter' && spot.id === 'gin') {
+            snapGoal = true;
+            compassScore = null;
+            redoCompass();
+            snapGoal = false;
+          }
           const next = (e.key === 'Enter' && spot.dataset.r !== undefined)
             ? grab('app').querySelector(
                 '[data-w="' + spot.dataset.w + '"][data-r="' + (+spot.dataset.r + (e.shiftKey ? -1 : 1)) + '"][data-c="' + spot.dataset.c + '"]')
