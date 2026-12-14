@@ -58,6 +58,15 @@ p { margin: 8px 0; }
 .lower { color: #cc0000; }
 .good { color: var(--ink); }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 #note {
   background: #ffffe1;
   border: 1px solid #000;
