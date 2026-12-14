@@ -1,13 +1,21 @@
-const CACHE = 'grade-tracker-v3';
+const CACHE = 'grade-tracker-v4';
 const FILES = [
   './',
   'index.html',
   'style.css',
+  'scan.js',
   'bluebook.webp',
   'manifest.json',
   'favicon/favicon-180.png',
   'favicon/favicon-192.png',
-  'favicon/favicon-512.png'
+  'favicon/favicon-512.png',
+  'ocr/tesseract.min.js',
+  'ocr/worker.min.js',
+  'ocr/tesseract-core.wasm.js',
+  'ocr/tesseract-core-simd.wasm.js',
+  'ocr/tesseract-core-lstm.wasm.js',
+  'ocr/tesseract-core-simd-lstm.wasm.js',
+  'ocr/eng.traineddata.gz'
 ];
 
 self.addEventListener('install', e => {
