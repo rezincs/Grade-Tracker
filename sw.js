@@ -1,11 +1,13 @@
-const CACHE = 'grade-tracker-v4';
+const CACHE = 'grade-tracker-v5';
 const FILES = [
   './',
   'index.html',
   'style.css',
   'scan.js',
-  'bluebook.webp',
   'manifest.json',
+  'images/bluebook.webp',
+  'images/folder-empty.png',
+  'images/folder-courses.png',
   'favicon/favicon-180.png',
   'favicon/favicon-192.png',
   'favicon/favicon-512.png',
