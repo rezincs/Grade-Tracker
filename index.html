@@ -81,7 +81,7 @@
 
   <div id="tools" class="home">
     <p class="sm">
-      <b>Your data:</b> Everything you enter is saved locally in this browser on this device and is visible only to you. It will not appear in other browsers or on other devices. Use Export and Import to back up or move your data. You may also export the excel if you prefer working on a spreadsheet.<br>
+      <b>Your data:</b> Everything you enter is saved locally in this browser on this device and is visible only to you. It will not appear in other browsers or on other devices. Use Export and Import to back up or move your data. You may also export the excel if you prefer working on a spreadsheet.<br><br>
       Remember to back up your data! Clearing your browser cache will clear the user's data. You may use the clear data button if you are using shared devices, provided that you save your data.
     </p>
     <p class="sm">
@@ -709,7 +709,7 @@
       }
 
       const bg = new Image();
-      bg.src = 'bluebook.webp';
+      bg.src = 'images/bluebook.webp';
       try { await bg.decode(); } catch (e) { return showMsg('Could not load bluebook.webp.'); }
       const SANS = 'Inter, Arial, sans-serif', HAND = '"Comic Relief", "Comic Sans MS", cursive';
       await Promise.all(['300 40px Inter', '40px "Comic Relief"', 'bold 40px "Comic Relief"'].map(f => document.fonts.load(f))).catch(() => {});
@@ -808,10 +808,10 @@
         '<button class="edit" title="Rename" onclick="renameYear(' + yi + ')">' + PEN + '</button></span>' +
         '<button onclick="delYear(' + yi + ',this)">Delete</button></h3>' +
         '<div class="cards wide">' + y.terms.map(t =>
-          '<button class="card" onclick="openTerm(\'' + t.id + '\')"><b>' + safe(t.name) + '</b><span>' + count(t.id) + '</span></button>'
+          '<button class="card' + (allData.courses.some(c => c.term === t.id) ? ' full' : '') + '" onclick="openTerm(\'' + t.id + '\')"><b>' + safe(t.name) + '</b><span>' + count(t.id) + '</span></button>'
         ).join('') + '</div>'
       ).join('') +
-      '<h3>Add school year</h3>' +
+      '<br><h3>Add school year</h3>' +
       '<p>Name <input id="yn" placeholder="AY 2026-2027"> <select id="ys">' +
       '<option value="2">Semester</option><option value="3">Trimester</option><option value="4">Quarter</option></select> ' +
       '<button onclick="addYear()">+ add</button></p>';
@@ -828,7 +828,7 @@
             '<button class="edit" title="Rename" onclick="renameCourse(' + o.i + ')">' + PEN + '</button></div>' +
             '<span>' + asPercent(S.st) + '</span>' +
             '<span class="big">' + safe(ratingOf(o.c, S.st) || '–') + '</span></div>';
-        }).join('') + '</div><p class="sm">Tip: hold a course (or right-click) for color, duplicate and delete.</p>' : '<p class="sm">No courses yet.</p>') +
+        }).join('') + '</div>' : '<p class="sm">No courses yet.</p>') +
         '<p><button onmousedown="event.preventDefault()" onclick="addCourse()">+ add course</button></p>';
     }
 
@@ -1492,6 +1492,12 @@
     }
 
     function delCourse(i, btn) {
+      if (allData.courses.length <= 1) {
+        grab('mt').textContent = 'Cannot delete';
+        grab('mb').textContent = 'You must have at least one course :(';
+        grab('mod').hidden = false;
+        return;
+      }
       if (!btn.dataset.s) {
         btn.dataset.s = 1;
         btn.textContent = 'Click again to delete';
@@ -1499,11 +1505,6 @@
       }
       allData.courses.splice(i, 1);
       if (i < allData.cur) allData.cur--;
-      if (!allData.courses.length) {
-        const c = makeCourse('Course 1');
-        c.term = curTerm;
-        allData.courses.push(c);
-      }
       allData.cur = Math.min(allData.cur, allData.courses.length - 1);
       saveStuff();
       grab('mod').hidden = true;
