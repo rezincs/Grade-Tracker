@@ -4,6 +4,14 @@
 <head>
   <meta charset="utf-8">
   <title>Grade Tracker</title>
+  <meta name="description" content="Track grades by course and term. Organize and archive coursework, see your standing and rating, and calculate needed scores to hit a grade. No sign-up.">
+  <link rel="canonical" href="https://uplb-grade.vercel.app/">
+  <meta property="og:title" content="Grade Tracker">
+  <meta property="og:description" content="Track grades by course and term, see your standing and rating, and calculate the score you need to hit your goal.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://uplb-grade.vercel.app/">
+  <meta property="og:image" content="https://uplb-grade.vercel.app/favicon/favicon-180.png">
+  <meta name="twitter:card" content="summary">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Inter:wght@300&display=swap">
   <link rel="stylesheet" href="style.css">
@@ -51,10 +59,12 @@
 <body>
   <main>
   <h1>
-    <span class="ttl" onclick="goHome()"><img class="logo" src="favicon/favicon-180.png" alt="UP"> Grade Tracker</span>
+    <span class="ttl" onclick="goHome()"><img class="logo" src="favicon/favicon-180.png" alt="Grade Tracker Logo"> Grade Tracker</span>
     <button class="i" onclick="showInfo()">i</button>
   </h1>
 
+  <p class="sr-only">Grade tracker for UPLB students. Compute your standing, transmutation rating, and the score you need.</p>
+    
   <p id="note" class="sm" hidden></p>
 
   <template id="how">
