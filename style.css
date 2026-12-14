@@ -464,7 +464,15 @@ button:disabled { color: #808080; cursor: default; }
   gap: 10px;
 }
 
-.cards.wide { grid-template-columns: 1fr; }
+.cards.wide {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: -8px 0 0;
+  background: #fff;
+  border: 2px solid var(--main);
+  border-top: 0;
+  box-shadow: inset 1px 1px #808080;
+}
 
 .card {
   --rest: #fefefe;
@@ -485,17 +493,47 @@ button:disabled { color: #808080; cursor: default; }
 }
 
 .cards.wide .card {
-  --rest: color-mix(in srgb, var(--main) 10%, #fff);
-  --hover: color-mix(in srgb, var(--main) 20%, #fff);
+  --rest: #fff;
+  --hover: var(--main);
+  --press: var(--main);
+  position: relative;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border-top-width: 2px;
+  gap: 8px;
+  padding: 8px 10px 8px 40px;
+  border: 0;
+  border-bottom: 1px dotted #999;
+  color: #000;
 }
+
+.cards.wide .card:last-child { border-bottom: 0; }
+
+.cards.wide .card::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  background: url("images/folder-empty.png") center / contain no-repeat;
+}
+
+.cards.wide .card.full::before { background-image: url("images/folder-courses.png"); }
+
+.cards.wide .card b { font-weight: normal; }
+.cards.wide .card span { font-size: 12px; color: #444; }
+
+.cards.wide .card.press,
+.cards.wide .card.press b,
+.cards.wide .card.press span { color: var(--on); }
 
 @media (hover: hover) {
   .card:hover { background: var(--hover); }
+  .cards.wide .card:hover,
+  .cards.wide .card:hover b,
+  .cards.wide .card:hover span { color: var(--on); }
 }
 
 .card.press { background: var(--press); }
