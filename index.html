@@ -1657,6 +1657,13 @@
 
     show(history.state);
 
+    try {
+      if (!localStorage.getItem('guideSeen')) {
+        if (!localStorage.getItem(STORAGE_KEY)) showInfo();
+        localStorage.setItem('guideSeen', '1');
+      }
+    } catch (e) {}
+
     let watcher = null;
     new MutationObserver(() => {
       const open = !grab('mod').hidden;
