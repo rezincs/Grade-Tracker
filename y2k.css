@@ -57,6 +57,13 @@ html.y2k h3 button.i {
   color: #0033cc;
 }
 
+html.y2k #mod .win {
+  border: 1px solid #0033cc;
+  box-shadow: none;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
 html.y2k input:not([type=range]),
 html.y2k select { border: 1px solid #7f9db9; }
 
