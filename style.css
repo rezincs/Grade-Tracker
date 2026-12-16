@@ -636,11 +636,18 @@ fieldset .well {
 .course:last-child { border-bottom: 0; }
 
 .course:active:not(:has(button:active)) {
-  background: color-mix(in srgb, var(--main) 18%, #fff);
+  background: var(--main);
 }
 
+.course:active:not(:has(button:active)) b,
+.course:active:not(:has(button:active)) span,
+.course:active:not(:has(button:active)) .big { color: var(--on); }
+
 @media (hover: hover) {
-  .course:hover { background: color-mix(in srgb, var(--main) 10%, #fff); }
+  .course:hover { background: var(--main); }
+  .course:hover b,
+  .course:hover span,
+  .course:hover .big { color: var(--on); }
 }
 
 .course b {
