@@ -533,11 +533,15 @@ fieldset .well {
 }
 
 .logo {
-  width: 26px;
-  height: 26px;
-  margin-right: 6px;
-  vertical-align: -6px;
-  image-rendering: pixelated;
+  display: block;
+  height: 50px;
+  width: auto;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--main) 55%, #000);
+  border-radius: 8px;
+  outline: 1px solid rgba(255, 255, 255, .5);
+  outline-offset: -2px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .5);
 }
 
 .ttl { cursor: pointer; }
