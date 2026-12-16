@@ -1,4 +1,4 @@
-const CACHE = 'grade-tracker-v7';
+const CACHE = 'grade-tracker-v8';
 const FILES = [
   './',
   'index.html',
@@ -8,9 +8,13 @@ const FILES = [
   'images/bluebook.webp',
   'images/folder-empty.png',
   'images/folder-courses.png',
-  'favicon/favicon-180.png',
-  'favicon/favicon-192.png',
-  'favicon/favicon-512.png',
+  '/favicon.ico',
+  '/favicon-32.png',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-512-maskable.png',
+  '/upgrade-header-950.png',
   'ocr/tesseract.min.js',
   'ocr/worker.min.js',
   'ocr/tesseract-core.wasm.js',
