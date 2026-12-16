@@ -24,18 +24,24 @@ body {
   color: #000;
   font: 13px/1.4 Tahoma, Verdana, Geneva, sans-serif;
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 
 main {
   background: #fefefe;
   box-sizing: border-box;
-  margin: 14px auto;
+  width: calc(100% - 16px);
+  margin: 8px auto;
   padding: 10px 13px 13px;
-  max-width: 960px;
-  min-height: 80vh;
+  flex: 1 0 auto;
   border: solid var(--main);
   border-width: 0 3px 3px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .5);
 }
+
 
 h1 {
   background: linear-gradient(color-mix(in srgb, var(--main) 65%, #ffffff), var(--main) 55%, color-mix(in srgb, var(--main) 85%, #000));
@@ -43,7 +49,7 @@ h1 {
   font: bold 24px Verdana, Tahoma, sans-serif;
   letter-spacing: -1px;
   text-shadow: 1px 1px 15px color-mix(in srgb, var(--on) 40%, transparent);
-  margin: -10px -16px 12px;
+  margin: -10px -15px 12px;
   padding: 6px 16px;
   display: flex;
   justify-content: space-between;
@@ -534,7 +540,7 @@ fieldset .well {
 
 .logo {
   display: block;
-  height: 50px;
+  height: 45px;
   width: auto;
   max-width: 100%;
   border: 1px solid color-mix(in srgb, var(--main) 55%, #000);
@@ -658,7 +664,6 @@ fieldset .well {
   font-weight: bold;
 }
 
-/* no rating yet: the standing takes the rating's place */
 .course .sole { grid-column: 2 / 4; }
 
 #pv {
@@ -683,7 +688,7 @@ fieldset .well {
 #mb a { color: var(--ink); }
 
 footer {
-  margin: 0 0 14px;
+  margin: 0 8px 8px;
   font-size: 11px;
   text-align: center;
   color: var(--ink);
