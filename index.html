@@ -25,6 +25,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Inter:wght@300&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="y2k.css">
   <link rel="icon" href="favicon/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32.png">
   <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png">
@@ -1668,6 +1669,30 @@
         watcher = null;
       }
     }).observe(grab('mod'), { attributes: true, attributeFilter: ['hidden'] });
+  </script>
+  <script>
+    (function () {
+      const CODES = { kaycestink: 'y2k' }, KEY = 'secretSkin', root = document.documentElement;
+      const skins = Object.values(CODES);
+      try {
+        let saved = localStorage.getItem(KEY);
+        if (saved === '1') saved = 'secret';
+        if (skins.includes(saved)) root.classList.add(saved);
+      } catch (e) {}
+      let taps = 0, timer;
+      document.querySelector('footer').addEventListener('click', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => taps = 0, 1500);
+        if (++taps < 5) return;
+        taps = 0;
+        const typed = (prompt('A wild secret appeared! Enter the code:') || '').trim().toLowerCase();
+        if (!Object.hasOwn(CODES, typed)) return;
+        const skin = CODES[typed], on = !root.classList.contains(skin);
+        root.classList.remove(...skins);
+        if (on) root.classList.add(skin);
+        try { localStorage.setItem(KEY, on ? skin : ''); } catch (e) {}
+      });
+    })();
   </script>
 </body>
   
