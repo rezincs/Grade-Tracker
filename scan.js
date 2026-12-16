@@ -293,15 +293,11 @@ async function readTable(input) {
       rows = mergeRows(rows, parsePoints(lines));
     }
     if (score(rows) < 2) throw new Error('no table found');
-    allData.courses.forEach(c => { c.src = c === course; });
-    shareScale(rows);
-    course.scale = defaultScale();
+    useScale(course, rows);
     saveStuff();
     if (screen === 'course') drawEverything();
   } catch (e) {
-    grab('mt').textContent = 'Could not read the table';
-    grab('mb').textContent = 'Try a clearer, cropped image. (' + (e.message || e) + ')';
-    grab('mod').hidden = false;
+    popup('Could not read the table', 'Try a clearer, cropped image. (' + safe(e.message || e) + ')');
   }
   input.disabled = false;
   input.value = '';
