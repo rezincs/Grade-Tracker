@@ -1,6 +1,6 @@
 {
   "name": "UP Grade Tracker",
-  "short_name": "UP-Grade",
+  "short_name": "UPGrade",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
