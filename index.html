@@ -18,9 +18,9 @@
   <link rel="icon" sizes="180x180" href="favicon/favicon-180.png">
   <link rel="apple-touch-icon" href="favicon/favicon-180.png">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#00563F">
+  <meta name="theme-color" content="#7b1113">
   <script>
-    var FALLBACK_COLOR = '#00563F';
+    var FALLBACK_COLOR = '#7b1113';
 
     function inkOf(hex) {
       return hex === '#ffc629' ? '#000' : hex;
@@ -119,15 +119,15 @@
 
   <script src="scan.js"></script>
   <script>
-    const ANNOUNCEMENT = '𖥻 ׁ ׅ  app is finalized ! ﹒ ◡◡ ⚞`⎚⩊⎚´⚟ -Rez';
+    const ANNOUNCEMENT = '𖥻 ׁ ׅ  app is reworked. congrats us, cs, hr !﹒ ◡◡ ⚞`⎚⩊⎚´⚟ -Rez';
 
     const STORAGE_KEY = 'gradeTracker1';
     const TOOL_DEFAULTS = { c: 0, t: 100, target: 85, w: -1 };
 
     const PEN = '<svg width="12" height="12" viewBox="185 175 430 450" fill="none" stroke="#000" stroke-width="40"><path d="M392 240H217V592H567V381"/><path d="M501 215L575 290L402 461L315 475L327 388Z"/></svg>';
 
-    const RATINGS = ['1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '4.00', '5.00'];
-    const LOWS = [96, 92, 88, 84, 80, 76, 72, 68, 64, 60, 0];
+    const RATINGS = ['1.0', '1.25', '1.5', '1.75', '2.0', '2.25', '2.5', '2.75', '3.0', '4.0', '5.0'];
+    const LOWS = [96, 92, 88, 84, 80, 75, 70, 65, 60, 55, 0];
     const defaultScale = () => allData && allData.scale
       ? allData.scale.map(r => ({ lo: r.lo, r: r.r }))
       : RATINGS.map((r, i) => ({ lo: String(LOWS[i]), r }));
@@ -136,6 +136,7 @@
       return {
         name: courseName,
         scale: defaultScale(),
+        unsure: true,
         comps: (startingComps || [['', 0]]).map(c => ({ name: c[0], w: c[1], works: c[2] || [] })),
         tool: Object.assign({}, TOOL_DEFAULTS)
       };
@@ -172,20 +173,23 @@
     if (!allData || !allData.courses || !allData.courses.length) {
       allData = {
         cur: 0,
-        courses: [
-          makeCourse('Course 1', [
+        courses: [['COURSE 1', '#7b1113'], ['COURSE 2', '#ffc629'], ['COURSE 3', '#00563F']].map(o => {
+          const c = makeCourse(o[0], [
             ['Lecture exams', 60, [{ n: 'Lecture exam 1', s: 50, t: 50 }]],
             ['Tasks', 15, [{ n: 'Quiz 1', s: 10, t: 10 }]],
-            ['Final exam', 25, [{ n: 'Final exam', s: '', t: 100 }]]
-          ])
-        ]
+            ['Final exam', 25, [{ n: 'Final exam', s: 85, t: 100 }]]
+          ]);
+          c.color = o[1];
+          Object.assign(c.tool, { c: 2, w: 0, target: 85 });
+          return c;
+        })
       };
-      Object.assign(allData.courses[0].tool, { c: 2, target: 85 });
     }
 
     allData.courses.forEach(c => {
       if (!Array.isArray(c.scale)) c.scale = defaultScale();
       if (c.color) c.color = fixColor(c.color);
+      delete c.icon;
     });
     fixTerms(allData);
 
@@ -346,6 +350,7 @@
           incoming.courses.forEach(c => {
             c.name = String(c.name == null ? '' : c.name);
             c.color = okColor(c.color) ? fixColor(c.color) : '';
+            delete c.icon;
             c.scale = Array.isArray(c.scale) ? cleanScale(c.scale) : defaultScale();
             c.tool = Object.assign({}, TOOL_DEFAULTS, c.tool);
             c.comps = c.comps.filter(p => p && typeof p === 'object');
@@ -477,7 +482,7 @@
         return null;
       };
       return {
-        main: hex(css.getPropertyValue('--main')) || '00563F',
+        main: hex(css.getPropertyValue('--main')) || '7B1113',
         light: hex(css.getPropertyValue('--light')) || 'E6F0EC',
         on: hex(css.getPropertyValue('--on')) || 'FFFFFF'
       };
@@ -704,10 +709,8 @@
       saveBlob(blob, 'grade-tracker.xlsx');
     }
 
-    const isDefaultScale = c => JSON.stringify(c.scale.map(r => [toNum(r.lo), r.r])) === JSON.stringify(defaultScale().map(r => [toNum(r.lo), r.r]));
-
     function understood() {
-      thisCourse().ack = true;
+      delete thisCourse().unsure;
       saveStuff();
       redoMath();
     }
@@ -715,9 +718,7 @@
     async function exportBluebook() {
       const course = thisCourse(), S = crunch(course);
       if (Math.abs(S.Wg - 1) > 1e-6) {
-        grab('mt').textContent = 'Complete the course first';
-        grab('mb').textContent = 'Your bluebook unlocks when Weight graded reaches 100%. You are at ' + (S.Wg * 100).toFixed(1) + '%.';
-        grab('mod').hidden = false;
+        popup('Complete the course first', 'Your bluebook unlocks when Weight graded reaches 100%. You are at ' + (S.Wg * 100).toFixed(1) + '%.');
         return;
       }
 
@@ -828,8 +829,13 @@
 
     addEventListener('popstate', e => show(e.state));
     function showInfo() {
-      grab('mt').textContent = 'Guide';
-      grab('mb').innerHTML = grab('how').innerHTML;
+      popup('Guide', grab('how').innerHTML);
+    }
+
+    function popup(title, html) {
+      grab('mt').textContent = title;
+      grab('mb').innerHTML = '<div class="dlg info" onclick="event.stopPropagation()"><div class="guide">' + html + '</div>' +
+        '<div class="bar"><button onclick="grab(\'mod\').hidden=true">OK</button></div></div>';
       grab('mod').hidden = false;
     }
 
@@ -854,13 +860,16 @@
       drawTabs();
       const list = allData.courses.map((c, i) => ({ c, i })).filter(o => o.c.term === curTerm);
       grab('app').innerHTML = '<h3>' + safe(termName(curTerm)) + '</h3>' +
-        (list.length ? '<div class="cards">' + list.map(o => {
+        (list.length ? '<div class="cards wide">' + list.map(o => {
           const S = crunch(o.c);
-          return '<div class="card" tabindex="0" role="button" data-ci="' + o.i + '"' + (okColor(o.c.color) ? ' style="--main:' + o.c.color + ';--ink:' + inkOf(o.c.color) + '"' : '') + '>' +
-            '<div class="cn"><b id="cc' + o.i + '">' + safe(o.c.name || 'Untitled') + '</b> ' +
-            '<button class="edit" title="Rename" onclick="renameCourse(' + o.i + ')">' + PEN + '</button></div>' +
-            '<span>' + asPercent(S.st) + '</span>' +
-            '<span class="big">' + safe(ratingOf(o.c, S.st) || '–') + '</span></div>';
+          const pct = S.st == null ? '' : asPercent(S.st);
+          const rating = ratingOf(o.c, S.st);
+          return '<div class="course" tabindex="0" role="button" data-ci="' + o.i + '"' + (okColor(o.c.color) ? ' style="--main:' + o.c.color + ';--ink:' + inkOf(o.c.color) + '"' : '') + '>' +
+            '<b>' + safe(o.c.name || 'Untitled') + '</b>' +
+            (rating
+              ? '<span>' + pct + '</span><span class="big">' + safe(rating) + '</span>'
+              : '<span class="big sole">' + pct + '</span>') +
+            '<button onclick="colorMenu(' + o.i + ')">Edit</button></div>';
         }).join('') + '</div>' : '<p class="sm">No courses yet.</p>') +
         '<p><button onmousedown="event.preventDefault()" onclick="addCourse()">+ add course</button></p>';
     }
@@ -887,44 +896,44 @@
       };
     }
 
-    function colorMenu(i) {
-      const c = allData.courses[i];
-      if (!c) return;
-      grab('mt').textContent = c.name || 'Untitled';
-      grab('mb').innerHTML = THEMES.map(t =>
-        '<button class="sw" title="' + t[0] + '" style="background:' + t[1] + '" onclick="setCourseColor(' + i + ',\'' + t[1] + '\')"></button>'
-      ).join('') + '<br><button onclick="setCourseColor(' + i + ',\'\')">Default color</button> ' +
-      '<button onclick="dupCourse(' + i + ')">Duplicate</button> ' +
-      '<button onclick="event.stopPropagation();delCourse(' + i + ',this)">Delete</button>';
+    let draft;
+
+    function colorMenu(i, focusName) {
+      draft = { i, name: allData.courses[i].name, color: okColor(allData.courses[i].color) ? allData.courses[i].color : '' };
+      grab('mt').textContent = 'Edit';
+      grab('mb').innerHTML = '<div class="dlg" onclick="event.stopPropagation()">' +
+        '<fieldset><legend>Name</legend><input id="pn" maxlength="60" value="' + safe(draft.name) + '" oninput="draft.name=this.value.toUpperCase();showDraft()" onkeydown="if(event.key===\'Enter\')saveProps(true)"></fieldset>' +
+        '<fieldset><legend>Color</legend><div class="well">' + THEMES.map(t =>
+          '<button class="sw" title="' + t[0] + '" data-c="' + t[1] + '" style="background:' + t[1] + '" onclick="draft.color=\'' + t[1] + '\';showDraft()"></button>'
+        ).join('') + '</div>' +
+        '<button onclick="draft.color=\'\';showDraft()">Default color</button></fieldset>' +
+        '<div id="pv" class="course"><b></b></div>' +
+        '<div class="row"><span><button onclick="dupCourse(' + i + ')">Duplicate</button> <button onclick="delCourse(' + i + ',this)">Delete</button></span>' +
+        '<span><button onclick="saveProps(true)">OK</button> <button onclick="grab(\'mod\').hidden=true">Cancel</button> <button onclick="saveProps()">Apply</button></span></div></div>';
+      showDraft();
       grab('mod').hidden = false;
+      if (focusName) {
+        grab('pn').focus();
+        grab('pn').select();
+      }
     }
 
-    function setCourseColor(i, hex) {
-      allData.courses[i].color = hex;
+    function showDraft() {
+      grab('pv').style.setProperty('--main', draft.color || myColor);
+      grab('pv').style.setProperty('--ink', inkOf(draft.color || myColor));
+      grab('pv').firstChild.textContent = draft.name || 'Untitled';
+      document.querySelectorAll('.sw').forEach(b => {
+        b.textContent = b.dataset.c.toLowerCase() === draft.color.toLowerCase() ? '✓' : '';
+      });
+    }
+
+    function saveProps(close) {
+      const c = allData.courses[draft.i];
+      c.name = draft.name;
+      c.color = draft.color;
       saveStuff();
       drawEverything();
-    }
-
-    function renameCourse(i) {
-      const label = grab('cc' + i);
-      if (!label) return;
-      const pen = label.parentNode.querySelector('.edit');
-      pen.hidden = true;
-      const box = document.createElement('input');
-      box.value = allData.courses[i].name;
-      box.placeholder = 'Course';
-      label.replaceWith(box);
-      box.focus();
-      box.select();
-
-      box.oninput = () => { allData.courses[i].name = box.value; saveStuff(); };
-      box.onblur = () => {
-        const back = document.createElement('b');
-        back.id = 'cc' + i;
-        back.textContent = allData.courses[i].name || 'Untitled';
-        box.replaceWith(back);
-        pen.hidden = false;
-      };
+      if (close) grab('mod').hidden = true;
     }
 
     function addYear() {
@@ -945,7 +954,7 @@
       allData.years.splice(yi, 1);
       if (!allData.years.length) allData.years.push(newYear('School year', 2));
       if (!allData.courses.length) {
-        const c = makeCourse('Course 1');
+        const c = makeCourse('COURSE 1');
         c.term = allData.years[0].terms[0].id;
         allData.courses.push(c);
       }
@@ -1156,9 +1165,7 @@
             keepWork);
       }
 
-      grab('mt').textContent = title;
-      grab('mb').innerHTML = html || 'Nothing to calculate yet.';
-      grab('mod').hidden = false;
+      popup(title, html || 'Nothing to calculate yet.');
     }
 
     function renameComp(j) {
@@ -1209,7 +1216,7 @@
       grab('cg').textContent = asPercent(S.G);
       grab('sd').innerHTML = '<b>' + asPercent(S.st) + '</b>';
       grab('rt').innerHTML = '<b>' + safe(ratingOf(course, S.st) || '–') + '</b>';
-      grab('ack').hidden = !!allData.scale || !!course.ack || S.st === null || !isDefaultScale(course);
+      grab('ack').hidden = !course.unsure || S.st === null;
       course.scale.forEach((r, i) => { grab('sh' + i).textContent = scaleHi(course.scale, i); });
       const tg = toNum(tool.target);
       grab('tr').innerHTML = '<option value="">–</option>' + course.scale.map((r, i) =>
@@ -1423,20 +1430,16 @@
       redoMath();
     }
 
-    function shareScale(rows) {
-      const followers = allData.courses.filter(isDefaultScale);
+    function useScale(course, rows) {
+      course.scale = rows.map(r => ({ lo: r.lo, r: r.r }));
       allData.scale = rows.map(r => ({ lo: r.lo, r: r.r }));
-      followers.forEach(c => { c.scale = defaultScale(); });
+      delete course.unsure;
     }
 
     function changeScale(change) {
       const course = thisCourse();
-      const followers = course.src ? allData.courses.filter(c => c !== course && isDefaultScale(c)) : [];
       change(course.scale);
-      if (course.src) {
-        allData.scale = course.scale.map(r => ({ lo: r.lo, r: r.r }));
-        followers.forEach(c => { c.scale = defaultScale(); });
-      }
+      useScale(course, course.scale);
       saveStuff();
     }
 
@@ -1461,7 +1464,6 @@
     function clearScale() {
       const course = thisCourse();
       course.scale = [];
-      course.src = false;
       saveStuff();
       drawEverything();
     }
@@ -1516,18 +1518,17 @@
     function addCourse() {
       const used = allData.courses.filter(x => x.term === curTerm).map(x => x.name);
       let n = used.length + 1;
-      while (used.includes('Course ' + n)) n++;
-      const c = makeCourse('Course ' + n);
+      while (used.includes('COURSE ' + n)) n++;
+      const c = makeCourse('COURSE ' + n);
       c.term = curTerm;
       allData.courses.push(c);
       saveStuff();
       drawEverything();
-      renameCourse(allData.courses.length - 1);
+      colorMenu(allData.courses.length - 1, true);
     }
 
     function dupCourse(i) {
       const copy = JSON.parse(JSON.stringify(allData.courses[i]));
-      delete copy.src;
       allData.courses.push(copy);
       if (!saveStuff()) allData.courses.pop();
       grab('mod').hidden = true;
@@ -1536,9 +1537,7 @@
 
     function delCourse(i, btn) {
       if (allData.courses.length <= 1) {
-        grab('mt').textContent = 'Cannot delete';
-        grab('mb').textContent = 'You must have at least one course :(';
-        grab('mod').hidden = false;
+        popup('Cannot delete', 'You must have at least one course :(');
         return;
       }
       if (!btn.dataset.s) {
@@ -1562,83 +1561,9 @@
       });
     });
 
-    let holdTimer = null, held = false, startX = 0, startY = 0;
-    const cardOf = e => e.target.closest ? e.target.closest('.card[data-ci]') : null;
-
-    document.addEventListener('pointerdown', () => { held = false; }, true);
-
-    document.addEventListener('click', e => {
-      if (!held) return;
-      held = false;
-      e.stopPropagation();
-      e.preventDefault();
-    }, true);
-
-    grab('app').addEventListener('pointerdown', e => {
-      clearTimeout(holdTimer);
-      const card = cardOf(e);
-      if (!card || e.button !== 0 || e.target.closest('input, button')) return;
-      startX = e.clientX;
-      startY = e.clientY;
-      holdTimer = setTimeout(() => { held = true; colorMenu(+card.dataset.ci); }, 400);
-    });
-
-    let pressEl = null, pressTimer = null, pressReady = false, pressX = 0, pressY = 0;
-    const PRESS_DELAY = 60;
-    
-    const unpress = () => {
-      clearTimeout(pressTimer);
-      if (pressEl) pressEl.classList.remove('press');
-      pressEl = null;
-      pressReady = false;
-    };
-    
-    document.addEventListener('pointerdown', e => {
-      unpress();
-      pressEl = e.button === 0 && e.target.closest ? e.target.closest('button, .card') : null;
-      if (!pressEl) return;
-      const el = pressEl;
-      pressX = e.clientX;
-      pressY = e.clientY;
-      pressTimer = setTimeout(() => {
-        if (pressEl === el) { pressReady = true; el.classList.add('press'); }
-      }, PRESS_DELAY);
-    });
-    
-    function trackPress(x, y) {
-      if (!pressEl) return;
-      if (!pressReady) {
-        if (Math.hypot(x - pressX, y - pressY) > 8) unpress();
-        return;
-      }
-      const under = document.elementFromPoint(x, y);
-      pressEl.classList.toggle('press', !!under && pressEl.contains(under));
-    }
-
-    document.addEventListener('touchmove', e => trackPress(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
-    ['touchend', 'touchcancel'].forEach(t => document.addEventListener(t, unpress));
-
-    document.addEventListener('pointermove', e => {
-      trackPress(e.clientX, e.clientY);
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(holdTimer);
-    });
-
-    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, e => {
-      clearTimeout(holdTimer);
-      if (t === 'pointerup' || e.pointerType === 'mouse') unpress();
-    }));
-
     grab('app').addEventListener('click', e => {
-      const card = cardOf(e);
-      if (!card || e.target.closest('input, button')) return;
-      openCourse(+card.dataset.ci);
-    });
-
-    grab('app').addEventListener('contextmenu', e => {
-      const card = cardOf(e);
-      if (!card) return;
-      e.preventDefault();
-      if (e.pointerType !== 'touch') colorMenu(+card.dataset.ci);
+      const course = e.target.closest('.course');
+      if (course && !e.target.closest('button')) openCourse(+course.dataset.ci);
     });
 
     document.addEventListener('keydown', e => {
@@ -1701,6 +1626,12 @@
         const lastIdx = comps.length - 1;
         addWork(activeComp !== null && activeComp <= lastIdx ? activeComp : lastIdx);
       }
+    });
+
+    let pickedByPointer = false;
+    document.addEventListener('pointerdown', e => { pickedByPointer = e.target.tagName === 'SELECT'; });
+    document.addEventListener('change', e => {
+      if (pickedByPointer && e.target.tagName === 'SELECT') e.target.blur();
     });
 
     if ('serviceWorker' in navigator) {
