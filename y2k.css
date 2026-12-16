@@ -84,3 +84,14 @@ html.y2k footer {
   border-top: 1px solid #ccc;
   padding-top: 8px;
 }
+
+html.y2k :has(> .card),
+html.y2k :has(> .course) {
+  border-radius: 0 0 7px 7px;
+  overflow: hidden;
+}
+
+html.y2k .card:last-child,
+html.y2k .course:last-child {
+  border-bottom: 0;
+}
