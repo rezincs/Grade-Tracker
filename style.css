@@ -34,6 +34,7 @@ main {
   background: #fefefe;
   box-sizing: border-box;
   width: calc(100% - 16px);
+  max-width: 760px;
   margin: 8px auto;
   padding: 10px 13px 13px;
   flex: 1 0 auto;
@@ -688,7 +689,9 @@ fieldset .well {
 #mb a { color: var(--ink); }
 
 footer {
-  margin: 0 8px 8px;
+  max-width: 760px;
+  margin: 0 auto 8px;
+  padding: 0 8px;
   font-size: 11px;
   text-align: center;
   color: var(--ink);
