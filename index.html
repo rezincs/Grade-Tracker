@@ -1206,7 +1206,7 @@
 
       S.rows.forEach((row, j) => {
         grab('g' + j).textContent = asPercent(row.g);
-        grab('ge' + j).textContent = row.g === null ? '–' : (row.w * row.g * 100).toFixed(2) + ' / ' + +(row.w * 100).toFixed(2) + '%';
+        grab('ge' + j).textContent = row.g === null ? '–' : (row.w * row.g * 100).toFixed(2) + '%';
         let lastTotal = 10;
         course.comps[j].works.forEach((work, m) => {
           const sc = toNum(work.s), tot = toNum(work.t);
