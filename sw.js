@@ -1,4 +1,4 @@
-const CACHE = 'grade-tracker-v8';
+const CACHE = 'grade-tracker-v9';
 const FILES = [
   './',
   'index.html',
